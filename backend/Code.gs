@@ -590,3 +590,55 @@ function adminUpsertPenugasan_(body) {
   ]);
   return { ok: true, message: 'Penugasan berhasil ditambahkan.' };
 }
+
+/**
+ * Jalankan fungsi ini SEKALI saja dari editor Apps Script (menu Run -> setupSheetOtomatis)
+ * untuk membuat 7 sheet modular beserta header dan akun Admin awal (ADM-001 / PIN: 123456).
+ */
+function setupSheetOtomatis() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const definisi = [
+    {
+      name: SHEETS.PETUGAS,
+      headers: ['ID_Sensus', 'Nama_Petugas', 'Status_Aktif', 'PIN_Hash', 'Role', 'Token', 'Token_Expired'],
+      initialRow: ['ADM-001', 'Admin Desa Setiawangi', 'AKTIF', hashPin_('123456'), 'ADMIN', '', '']
+    },
+    {
+      name: SHEETS.RUMAH,
+      headers: ['ID_Rumah', 'Alamat', 'Dusun', 'RT', 'RW', 'Lat', 'Lng', 'Status_Pemetaan', 'Foto_ID', 'Foto_URL', 'Foto_Disetujui', 'Status_Publikasi']
+    },
+    {
+      name: SHEETS.KK,
+      headers: ['ID_KK', 'No_KK', 'ID_Rumah', 'Nama_KK', 'Status_Publikasi']
+    },
+    {
+      name: SHEETS.PENDUDUK,
+      headers: ['ID_Penduduk', 'NIK', 'Nama_Lengkap', 'Jenis_Kelamin', 'Status_Perkawinan', 'Tempat_Lahir', 'Tanggal_Lahir', 'Agama', 'Pendidikan', 'Pekerjaan', 'Kedudukan_Keluarga', 'Status_Publikasi']
+    },
+    {
+      name: SHEETS.ANGGOTA_KK,
+      headers: ['ID_KK', 'ID_Penduduk', 'Hubungan_Keluarga']
+    },
+    {
+      name: SHEETS.PENUGASAN,
+      headers: ['ID_Sensus', 'ID_Rumah', 'ID_KK', 'Wilayah_RT_RW', 'Status']
+    },
+    {
+      name: SHEETS.RIWAYAT,
+      headers: ['ID_Update', 'Waktu', 'ID_Sensus', 'ID_Rumah', 'ID_KK', 'ID_Penduduk', 'Field_Diubah', 'Nilai_Lama', 'Nilai_Baru', 'Catatan']
+    }
+  ];
+
+  definisi.forEach(def => {
+    let sh = ss.getSheetByName(def.name);
+    if (!sh) {
+      sh = ss.insertSheet(def.name);
+    }
+    if (sh.getLastRow() === 0) {
+      sh.appendRow(def.headers);
+      if (def.initialRow) {
+        sh.appendRow(def.initialRow);
+      }
+    }
+  });
+}
