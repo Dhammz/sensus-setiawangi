@@ -11,19 +11,34 @@ let model = { rumahById: {}, kkById: {}, kkList: [], pendudukList: [] };
 let allKK = [];
 let map = null;
 let pickerMarker = null;
-let markersOnMap = [];
+let markersLayer = null;
 let selectedKK = null;
 let fotoBase64 = "";
 
-window.initMap = function() {
-  map = new google.maps.Map(document.getElementById("map"), {
-    center: KANTOR_DESA,
-    zoom: 16,
-    mapTypeId: 'satellite'
-  });
+const buatTileSatelit = () => L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  { maxZoom: 20, attribution: 'Citra Satelit &copy; Esri' }
+);
 
-  map.addListener('click', (e) => {
-    setKoordinatPicker(e.latLng.lat(), e.latLng.lng());
+const buatTileLabel = () => L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+  { maxZoom: 20, opacity: 0.85 }
+);
+
+document.addEventListener('DOMContentLoaded', () => {
+  initMap();
+});
+
+window.initMap = function() {
+  map = L.map('map', {
+    center: [KANTOR_DESA.lat, KANTOR_DESA.lng],
+    zoom: 16,
+    layers: [buatTileSatelit(), buatTileLabel()]
+  });
+  markersLayer = L.layerGroup().addTo(map);
+
+  map.on('click', (e) => {
+    setKoordinatPicker(e.latlng.lat, e.latlng.lng);
   });
 
   document.getElementById('formLoginPetugas').addEventListener('submit', handleLoginPetugas);
@@ -76,7 +91,7 @@ const tampilkanRuangKerja = () => {
   const p = sessionPetugas.petugas;
   document.getElementById('infoPetugasAktif').innerText = `${p.Nama_Petugas} (${p.ID_Sensus}) · Role: ${p.Role}`;
   document.getElementById('inputPetugas').value = `${p.Nama_Petugas} (${p.ID_Sensus})`;
-  if (map) google.maps.event.trigger(map, 'resize');
+  if (map) setTimeout(() => map.invalidateSize(), 150);
 };
 
 const setStatusLogin = (tipe, pesan) => {
@@ -223,17 +238,19 @@ const cariDataUpdate = () => {
 };
 
 const tampilkanSemuaMarker = () => {
-  markersOnMap.forEach(m => m.setMap(null));
-  markersOnMap = [];
+  if (!map || !markersLayer) return;
+  markersLayer.clearLayers();
   allKK.forEach(kk => {
     if (kk.terpetakan) {
-      const marker = new google.maps.Marker({
-        position: { lat: kk.Lat, lng: kk.Lng },
-        map,
-        title: kk.Nama
-      });
-      marker.addListener('click', () => pilihKK(kk.ID));
-      markersOnMap.push(marker);
+      const marker = L.circleMarker([kk.Lat, kk.Lng], {
+        radius: 6,
+        fillColor: '#166534',
+        color: '#ffffff',
+        weight: 1.5,
+        fillOpacity: 0.9
+      }).bindTooltip(kk.Nama);
+      marker.on('click', () => pilihKK(kk.ID));
+      markersLayer.addLayer(marker);
     }
   });
 };
@@ -272,18 +289,16 @@ const pilihKK = (id) => {
 
   if (d.terpetakan) {
     setKoordinatPicker(d.Lat, d.Lng);
-    map.setCenter({ lat: d.Lat, lng: d.Lng });
-    map.setZoom(19);
+    map.setView([d.Lat, d.Lng], 19);
   } else {
     document.getElementById('inputLat').value = '';
     document.getElementById('inputLng').value = '';
     document.getElementById('infoJarak').innerText = 'Jarak ke Kantor Desa: Belum ada koordinat (klik peta atau Ambil GPS)';
     if (pickerMarker) {
-      pickerMarker.setMap(null);
+      map.removeLayer(pickerMarker);
       pickerMarker = null;
     }
-    map.setCenter(KANTOR_DESA);
-    map.setZoom(16);
+    map.setView([KANTOR_DESA.lat, KANTOR_DESA.lng], 16);
   }
 
   tampilkanStatusSimpan('', '');
@@ -299,21 +314,15 @@ const setKoordinatPicker = (lat, lng) => {
   const jarak = APP_CONFIG.hitungJarak(parseFloat(latFixed), parseFloat(lngFixed), KANTOR_DESA.lat, KANTOR_DESA.lng);
   document.getElementById('infoJarak').innerText = `Jarak ke Kantor Desa: ${jarak}`;
 
-  const pos = { lat: parseFloat(latFixed), lng: parseFloat(lngFixed) };
+  const pos = [parseFloat(latFixed), parseFloat(lngFixed)];
   if (!pickerMarker) {
-    pickerMarker = new google.maps.Marker({
-      position: pos,
-      map,
-      draggable: true,
-      title: "Lokasi Terpilih (Geser untuk ubah)",
-      icon: 'http://maps.google.com/mapfiles/ms/icons/yellow-dot.png'
-    });
-    pickerMarker.addListener('dragend', (e) => {
-      setKoordinatPicker(e.latLng.lat(), e.latLng.lng());
+    pickerMarker = L.marker(pos, { draggable: true, title: 'Lokasi Terpilih (Geser untuk ubah)' }).addTo(map);
+    pickerMarker.on('dragend', (e) => {
+      const p = e.target.getLatLng();
+      setKoordinatPicker(p.lat, p.lng);
     });
   } else {
-    pickerMarker.setPosition(pos);
-    pickerMarker.setMap(map);
+    pickerMarker.setLatLng(pos);
   }
 };
 
@@ -322,7 +331,7 @@ const syncMarkerDariInput = () => {
   const lng = parseFloat(document.getElementById('inputLng').value);
   if (!isNaN(lat) && !isNaN(lng)) {
     setKoordinatPicker(lat, lng);
-    map.setCenter({ lat, lng });
+    map.setView([lat, lng], 19);
   }
 };
 
@@ -336,8 +345,7 @@ const ambilLokasiGPS = () => {
     (pos) => {
       const { latitude, longitude } = pos.coords;
       setKoordinatPicker(latitude, longitude);
-      map.setCenter({ lat: latitude, lng: longitude });
-      map.setZoom(19);
+      map.setView([latitude, longitude], 19);
       tampilkanStatusSimpan('success', 'Lokasi GPS berhasil diambil.');
     },
     (err) => {
@@ -398,8 +406,8 @@ const resetFormUpdate = () => {
   document.getElementById('previewFoto').src = PLACEHOLDER_FOTO;
   document.getElementById('infoJarak').innerText = 'Jarak ke Kantor Desa: -';
   document.getElementById('tabelAnggotaUpdate').innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400">Belum ada KK dipilih</td></tr>`;
-  if (pickerMarker) {
-    pickerMarker.setMap(null);
+  if (pickerMarker && map) {
+    map.removeLayer(pickerMarker);
     pickerMarker = null;
   }
   tampilkanStatusSimpan('', '');

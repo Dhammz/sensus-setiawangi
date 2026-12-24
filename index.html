@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sistem Informasi Sensus — Desa Setiawangi</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="min-h-screen flex flex-col bg-slate-50 text-slate-800">
@@ -163,8 +164,8 @@
         <input
           id="searchInput"
           type="text"
-          placeholder="Cari lokasi atau alamat di peta..."
-          class="mt-2.5 ml-2.5 px-3 py-2 w-60 sm:w-80 bg-white border border-slate-300 rounded-md shadow-sm text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-green-700"
+          placeholder="Cari lokasi / alamat (tekan Enter)..."
+          class="absolute top-3 left-14 z-[30] px-3 py-2 w-60 sm:w-80 bg-white border border-slate-300 rounded-md shadow-sm text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-green-700"
         >
         <div id="map" class="w-full bg-slate-200"></div>
       </div>
@@ -260,8 +261,8 @@
     </div>
   </div>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="config.js"></script>
   <script src="app.js"></script>
-  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyCyhyWM1jwZiFdvnnc_QkfUlRidrIaddyk&libraries=places&callback=initMap" async defer></script>
 </body>
 </html>

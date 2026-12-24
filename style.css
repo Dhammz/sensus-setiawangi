@@ -18,11 +18,19 @@ body {
 #map {
   height: 520px;
   width: 100%;
+  z-index: 10;
 }
 
 #mapPopup {
   height: 280px;
   width: 100%;
+  z-index: 10;
+}
+
+.leaflet-pane,
+.leaflet-top,
+.leaflet-bottom {
+  z-index: 20 !important;
 }
 
 .barang-aktif {

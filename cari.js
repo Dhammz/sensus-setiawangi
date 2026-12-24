@@ -11,9 +11,19 @@ let model = { rumahById: {}, kkById: {}, kkList: [], pendudukList: [] };
 let searchIndex = [];
 let allKK = [];
 let map = null, mapPopup = null, markerPopup = null;
-let markersOnMap = [];
+let markersLayer = null;
 let debounceTimer = null;
 let dataSiap = false;
+
+const buatTileSatelit = () => L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  { maxZoom: 20, attribution: 'Citra Satelit &copy; Esri' }
+);
+
+const buatTileLabel = () => L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+  { maxZoom: 20, opacity: 0.85 }
+);
 
 document.addEventListener('DOMContentLoaded', () => {
   const inputEl = document.getElementById('searchData');
@@ -33,15 +43,17 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  initMap();
   loadDataDariCloud();
 });
 
 window.initMap = function() {
-  map = new google.maps.Map(document.getElementById("map"), {
-    center: KANTOR_DESA,
-    zoom: 15,
-    mapTypeId: 'satellite'
+  map = L.map('map', {
+    center: [KANTOR_DESA.lat, KANTOR_DESA.lng],
+    zoom: 16,
+    layers: [buatTileSatelit(), buatTileLabel()]
   });
+  markersLayer = L.layerGroup().addTo(map);
   if (dataSiap) tampilkanSemuaMarker();
 };
 
@@ -103,20 +115,21 @@ const loadDataDariCloud = () => {
 };
 
 const tampilkanSemuaMarker = () => {
-  if (!map) return;
-  markersOnMap.forEach(m => m.setMap(null));
-  markersOnMap = [];
+  if (!map || !markersLayer) return;
+  markersLayer.clearLayers();
   Object.values(model.rumahById).forEach(rumah => {
     if (!rumah.terpetakan) return;
     const kkUtama = model.kkById[rumah.kkIds[0]];
     if (!kkUtama) return;
-    const marker = new google.maps.Marker({
-      position: { lat: rumah.Lat, lng: rumah.Lng },
-      map,
-      title: `${kkUtama.Nama} (${rumah.Dusun})`
-    });
-    marker.addListener('click', () => tampilkanPopup(kkUtama));
-    markersOnMap.push(marker);
+    const marker = L.circleMarker([rumah.Lat, rumah.Lng], {
+      radius: 7,
+      fillColor: '#166534',
+      color: '#ffffff',
+      weight: 1.5,
+      fillOpacity: 0.92
+    }).bindTooltip(`${kkUtama.Nama} (${rumah.Dusun})`);
+    marker.on('click', () => tampilkanPopup(kkUtama));
+    markersLayer.addLayer(marker);
   });
 };
 
@@ -222,8 +235,7 @@ const fokusKePeta = (id) => {
   if (!d) return;
   const rumah = model.rumahById[d.ID_Rumah];
   if (rumah && rumah.terpetakan) {
-    map.setCenter({ lat: rumah.Lat, lng: rumah.Lng });
-    map.setZoom(19);
+    map.setView([rumah.Lat, rumah.Lng], 19);
   }
 };
 
@@ -235,27 +247,32 @@ const klikHasilCariKK = (id) => {
 };
 
 const initMapPopup = (lat, lng) => {
-  if (typeof google === 'undefined' || !google.maps) return;
   const validCoord = !isNaN(lat) && !isNaN(lng);
-  const center = validCoord ? { lat, lng } : KANTOR_DESA;
+  const center = validCoord ? [lat, lng] : [KANTOR_DESA.lat, KANTOR_DESA.lng];
+  const zoom = validCoord ? 19 : 16;
   if (!mapPopup) {
-    mapPopup = new google.maps.Map(document.getElementById("mapPopup"), {
+    mapPopup = L.map('mapPopup', {
       center,
-      zoom: validCoord ? 18 : 15,
-      mapTypeId: 'satellite'
+      zoom,
+      layers: [buatTileSatelit(), buatTileLabel()]
     });
   } else {
-    mapPopup.setCenter(center);
-    mapPopup.setZoom(validCoord ? 18 : 15);
+    mapPopup.setView(center, zoom);
   }
-  if (markerPopup) markerPopup.setMap(null);
+  if (markerPopup) {
+    mapPopup.removeLayer(markerPopup);
+    markerPopup = null;
+  }
   if (validCoord) {
-    markerPopup = new google.maps.Marker({
-      position: { lat, lng },
-      map: mapPopup,
-      animation: google.maps.Animation.DROP
-    });
+    markerPopup = L.circleMarker([lat, lng], {
+      radius: 8,
+      fillColor: '#ef4444',
+      color: '#ffffff',
+      weight: 2,
+      fillOpacity: 1
+    }).addTo(mapPopup);
   }
+  setTimeout(() => mapPopup.invalidateSize(), 150);
 };
 
 const tampilkanPopup = (d) => {
@@ -300,6 +317,7 @@ const tampilkanPopup = (d) => {
   initMapPopup(parseFloat(rumah.Lat), parseFloat(rumah.Lng));
   document.getElementById('popupDetail').classList.remove('hidden');
   document.getElementById('popupDetail').classList.add('flex');
+  if (mapPopup) setTimeout(() => mapPopup.invalidateSize(), 150);
 };
 
 const tutupPopup = () => {

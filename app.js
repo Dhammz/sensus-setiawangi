@@ -4,91 +4,135 @@ const KANTOR_DESA = APP_CONFIG.KANTOR_DESA;
 let allData = [];
 let allKK = [];
 let modelRelasional = { rumahById: {}, kkById: {}, kkList: [], pendudukList: [] };
-let map, marker, mapPopup, markerPopup, infoWindow;
-let markersOnMap = [];
+let map, mapPopup, markerPopup;
+let markersLayer = null;
 let markerKantor = null;
 let rwAktif = null;
-let mapsReady = false;
-let dataPopupSaatIni = null;
 
-const WARNA_RW = {1: 'red-dot.png', 2: 'blue-dot.png', 3: 'green-dot.png', 4: 'yellow-dot.png', 5: 'purple-dot.png', 6: 'orange-dot.png', 7: 'pink-dot.png', 8: 'ltblue-dot.png'};
-const WARNA_HEX = {1: '#EF4444', 2: '#3B82F6', 3: '#10B981', 4: '#F59E0B', 5: '#8B5CF6', 6: '#F97316', 7: '#EC4899', 8: '#06B6D4'};
-const getIconRW = (rw) => `http://maps.google.com/mapfiles/ms/icons/${WARNA_RW[rw] || 'red-dot.png'}`;
+const WARNA_HEX = {
+  1: '#EF4444', 2: '#3B82F6', 3: '#10B981', 4: '#F59E0B',
+  5: '#8B5CF6', 6: '#F97316', 7: '#EC4899', 8: '#06B6D4'
+};
 
-const hitungJarak = (lat1, lon1, lat2, lon2) => {
-  const R = 6371e3; const φ1 = lat1 * Math.PI/180; const φ2 = lat2 * Math.PI/180;
-  const Δφ = (lat2-lat1) * Math.PI/180; const Δλ = (lon2-lon1) * Math.PI/180;
-  const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ/2) * Math.sin(Δλ/2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)); const d = R * c;
-  return d < 1000? Math.round(d) + " meter" : (d/1000).toFixed(2) + " km";
-}
+const hitungJarak = (lat1, lon1, lat2, lon2) => APP_CONFIG.hitungJarak(lat1, lon1, lat2, lon2);
+const normalisasiDusun = (val) => APP_CONFIG.normalisasiDusun(val);
+const sensorIdPublik = (val) => APP_CONFIG.sensorIdPublik(val);
+
+const buatTileSatelit = () => L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  { maxZoom: 20, attribution: 'Citra Satelit &copy; Esri' }
+);
+
+const buatTileLabel = () => L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+  { maxZoom: 20, opacity: 0.85 }
+);
+
+const buatTileOSM = () => L.tileLayer(
+  'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+  { maxZoom: 19, attribution: '&copy; OpenStreetMap' }
+);
+
+document.addEventListener('DOMContentLoaded', () => {
+  initMap();
+});
 
 window.initMap = function() {
-  mapsReady = true;
-  map = new google.maps.Map(document.getElementById("map"), {
-    center: KANTOR_DESA,
-    zoom: 18,
-    mapTypeId: 'satellite' // SATELIT
+  const satelit = buatTileSatelit();
+  const label = buatTileLabel();
+  const osm = buatTileOSM();
+
+  map = L.map('map', {
+    center: [KANTOR_DESA.lat, KANTOR_DESA.lng],
+    zoom: 17,
+    layers: [satelit, label]
   });
-  infoWindow = new google.maps.InfoWindow();
-  markerKantor = new google.maps.Marker({ position: KANTOR_DESA, map: map, title: "Kantor Desa Setiawangi", icon: 'http://maps.google.com/mapfiles/ms/icons/green-dot.png' });
-  const input = document.getElementById("searchInput");
-  const searchBox = new google.maps.places.SearchBox(input);
-  map.controls[google.maps.ControlPosition.TOP_LEFT].push(input);
-  searchBox.addListener("places_changed", () => {
-    const places = searchBox.getPlaces();
-    if (places.length == 0) return;
-    const place = places[0];
-    if (!place.geometry) return;
-    map.setCenter(place.geometry.location);
-    map.setZoom(20);
-  });
+
+  L.control.layers(
+    { 'Satelit (Google Earth)': satelit, 'Peta Jalan (OSM)': osm },
+    { 'Label Wilayah': label },
+    { position: 'topleft' }
+  ).addTo(map);
+
+  markersLayer = L.layerGroup().addTo(map);
+
+  markerKantor = L.circleMarker([KANTOR_DESA.lat, KANTOR_DESA.lng], {
+    radius: 9,
+    fillColor: '#16a34a',
+    color: '#ffffff',
+    weight: 2.5,
+    fillOpacity: 1
+  }).addTo(map).bindTooltip('Kantor Desa Setiawangi');
+
+  const input = document.getElementById('searchInput');
+  if (input) {
+    input.addEventListener('keydown', async (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const q = input.value.trim();
+      if (!q) return;
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q + ' Tasikmalaya')}`);
+        const places = await res.json();
+        if (places && places.length > 0) {
+          map.setView([parseFloat(places[0].lat), parseFloat(places[0].lon)], 18);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    });
+  }
+
   buatLegenda();
   loadDataDariCloud();
   document.getElementById('btnSyncDrive').onclick = loadDataDariCloud;
-}
+};
 
 const buatLegenda = () => {
-  const legendDiv = document.createElement("div");
-  legendDiv.className = "legenda";
-  let html = `<div class="font-bold mb-1 text-center">LEGENDA RW</div>`;
-  Object.keys(WARNA_HEX).forEach(rw => {
-    html += `<div class="flex items-center gap-2 mb-1"><span class="w-3 h-3 rounded-full inline-block" style="background:${WARNA_HEX[rw]}"></span><span>RW ${rw}</span></div>`;
-  });
-  html += `<div class="flex items-center gap-2 mt-1 pt-1 border-t"><img src="http://maps.google.com/mapfiles/ms/icons/green-dot.png" class="w-4 h-4"><span>Kantor Desa</span></div>`;
-  legendDiv.innerHTML = html;
-  map.controls[google.maps.ControlPosition.RIGHT_TOP].push(legendDiv);
-}
+  const legend = L.control({ position: 'topright' });
+  legend.onAdd = () => {
+    const div = L.DomUtil.create('div', 'legenda');
+    let html = `<div class="font-bold mb-1 text-center">LEGENDA RW</div>`;
+    Object.keys(WARNA_HEX).forEach(rw => {
+      html += `<div class="flex items-center gap-2 mb-1"><span class="w-3 h-3 rounded-full inline-block" style="background:${WARNA_HEX[rw]}"></span><span>RW ${rw}</span></div>`;
+    });
+    html += `<div class="flex items-center gap-2 mt-1 pt-1 border-t"><span class="w-3 h-3 rounded-full inline-block bg-green-600 border border-white"></span><span>Kantor Desa</span></div>`;
+    div.innerHTML = html;
+    return div;
+  };
+  legend.addTo(map);
+};
 
-// [UPDATE] INI FUNGSI POPUP MAP 3D
 const initMapPopup = (lat, lng) => {
   const validCoord = !isNaN(lat) && !isNaN(lng);
-  const center = validCoord ? {lat, lng} : KANTOR_DESA;
-  if(!mapPopup){
-    mapPopup = new google.maps.Map(document.getElementById("mapPopup"), {
+  const center = validCoord ? [lat, lng] : [KANTOR_DESA.lat, KANTOR_DESA.lng];
+  const zoom = validCoord ? 19 : 16;
+
+  if (!mapPopup) {
+    mapPopup = L.map('mapPopup', {
       center,
-      zoom: validCoord ? 20 : 17, // ZOOM PALING DEKAT
-      mapTypeId: 'satellite', // SATELIT
-      tilt: 45, // 3D MIRING
-      disableDefaultUI: true, // BERSIH
-      zoomControl: true
+      zoom,
+      layers: [buatTileSatelit(), buatTileLabel()]
     });
   } else {
-    mapPopup.setCenter(center);
-    mapPopup.setZoom(validCoord ? 20 : 17);
+    mapPopup.setView(center, zoom);
   }
-  if(markerPopup) markerPopup.setMap(null);
-  if(validCoord){
-    markerPopup = new google.maps.Marker({
-      position: {lat,lng},
-      map: mapPopup,
-      animation: google.maps.Animation.DROP // animasi jatuh
-    });
-  }
-}
 
-const normalisasiDusun = (val) => APP_CONFIG.normalisasiDusun(val);
-const sensorIdPublik = (val) => APP_CONFIG.sensorIdPublik(val);
+  if (markerPopup) {
+    mapPopup.removeLayer(markerPopup);
+    markerPopup = null;
+  }
+  if (validCoord) {
+    markerPopup = L.circleMarker([lat, lng], {
+      radius: 8,
+      fillColor: '#ef4444',
+      color: '#ffffff',
+      weight: 2,
+      fillOpacity: 1
+    }).addTo(mapPopup);
+  }
+  setTimeout(() => mapPopup.invalidateSize(), 150);
+};
 
 const loadDataDariCloud = () => {
   document.getElementById('statusCloud').innerText = `Memuat data...`;
@@ -105,16 +149,16 @@ const loadDataDariCloud = () => {
     isiOpsiFilterPeta();
     tampilkanSemuaMarker();
     document.getElementById('statusCloud').innerText = `${allKK.length} KK · ${allData.length} Jiwa`;
-  }).catch(err=>{
+  }).catch(err => {
     document.getElementById('statusCloud').innerText = `Gagal memuat data`;
-    console.error(err)
+    console.error(err);
   });
-}
+};
 
 const updateStatistik = () => {
   let totalJiwa = allData.length;
-  let totalL = allData.filter(d=>(d.JENIS_KELAMIN||'').toUpperCase().trim()=='LAKI-LAKI').length;
-  let totalP = allData.filter(d=>(d.JENIS_KELAMIN||'').toUpperCase().trim()=='PEREMPUAN').length;
+  let totalL = allData.filter(d => (d.JENIS_KELAMIN || '').toUpperCase().trim() === 'LAKI-LAKI').length;
+  let totalP = allData.filter(d => (d.JENIS_KELAMIN || '').toUpperCase().trim() === 'PEREMPUAN').length;
   const rumahUnik = new Set(allKK.map(k => k.ID_Rumah || k.ID));
   const sudahCoord = allKK.filter(k => !isNaN(parseFloat(k.Lat)) && !isNaN(parseFloat(k.Lng))).length;
   const belumCoord = allKK.length - sudahCoord;
@@ -129,7 +173,7 @@ const updateStatistik = () => {
   document.getElementById('belumKoordinat').innerText = belumCoord.toLocaleString('id-ID');
   document.getElementById('persenKoordinat').innerText = `${persen}%`;
   document.getElementById('barKoordinat').style.width = `${persen}%`;
-}
+};
 
 const buatTabelDusun = () => {
   const el = document.getElementById('tabelDusun');
@@ -158,7 +202,7 @@ const buatTabelDusun = () => {
   });
   html += '</tbody></table>';
   el.innerHTML = html;
-}
+};
 
 const buatRingkasanUpdate = () => {
   const el = document.getElementById('ringkasanUpdate');
@@ -194,30 +238,32 @@ const buatRingkasanUpdate = () => {
     html += `</ul></div>`;
   }
   el.innerHTML = html;
-}
+};
 
 const buatFilterRW = () => {
-  let rwUnik = [...new Set(allKK.map(d => parseInt(d.RW)).filter(Boolean))].sort((a,b)=>a-b);
+  let rwUnik = [...new Set(allKK.map(d => parseInt(d.RW)).filter(Boolean))].sort((a, b) => a - b);
   let html = '';
   rwUnik.forEach(rw => {
-    let jmlKK = allKK.filter(k=>parseInt(k.RW)===rw).length;
-    html += `<button id="btnRW${rw}" onclick="filterByRW(${rw})" class="text-white text-xs px-2 py-1 rounded font-bold" style="background:${WARNA_HEX[rw]}">RW ${rw} <span class="bg-white px-1 rounded" style="color:${WARNA_HEX[rw]}">${jmlKK}</span></button>`;
+    let jmlKK = allKK.filter(k => parseInt(k.RW) === rw).length;
+    html += `<button id="btnRW${rw}" onclick="filterByRW(${rw})" class="text-white text-xs px-2 py-1 rounded font-bold cursor-pointer" style="background:${WARNA_HEX[rw] || '#166534'}">RW ${rw} <span class="bg-white px-1 rounded" style="color:${WARNA_HEX[rw] || '#166534'}">${jmlKK}</span></button>`;
   });
   document.getElementById('filterRW').innerHTML = html;
-}
+};
 
-const clearMarkers = () => { markersOnMap.forEach(m => m.setMap(null)); markersOnMap = []; }
+const clearMarkers = () => {
+  if (markersLayer) markersLayer.clearLayers();
+};
 
 const highlightRW = (rw) => {
   document.querySelectorAll('#tabelRW tbody tr').forEach(tr => tr.classList.remove('barang-aktif'));
   document.querySelectorAll('#filterRW button').forEach(btn => btn.classList.remove('ring-2', 'ring-yellow-400'));
-  if(rw){
+  if (rw) {
     let tr = document.getElementById(`rowRW${rw}`);
-    if(tr) tr.classList.add('barang-aktif');
+    if (tr) tr.classList.add('barang-aktif');
     let btn = document.getElementById(`btnRW${rw}`);
-    if(btn) btn.classList.add('ring-2', 'ring-yellow-400');
+    if (btn) btn.classList.add('ring-2', 'ring-yellow-400');
   }
-}
+};
 
 const isiOpsiFilterPeta = () => {
   const rumahList = Object.values(modelRelasional.rumahById || {});
@@ -266,7 +312,7 @@ const terapkanFilterPeta = () => {
     return true;
   });
 
-  const bounds = new google.maps.LatLngBounds();
+  const coordsList = [];
   let jumlahMarker = 0;
   const belumList = [];
 
@@ -274,16 +320,17 @@ const terapkanFilterPeta = () => {
     const kkUtama = modelRelasional.kkById[rumah.kkIds[0]];
     if (!kkUtama) return;
     if (rumah.terpetakan) {
-      const pos = { lat: rumah.Lat, lng: rumah.Lng };
-      const marker = new google.maps.Marker({
-        position: pos,
-        map: map,
-        icon: getIconRW(parseInt(rumah.RW)),
-        title: `${kkUtama.Nama} (${rumah.kkIds.length} KK)`
-      });
-      marker.addListener('click', () => tampilkanPopup(kkUtama));
-      markersOnMap.push(marker);
-      bounds.extend(pos);
+      const rwNum = parseInt(rumah.RW);
+      const marker = L.circleMarker([rumah.Lat, rumah.Lng], {
+        radius: 7,
+        fillColor: WARNA_HEX[rwNum] || '#EF4444',
+        color: '#ffffff',
+        weight: 1.5,
+        fillOpacity: 0.92
+      }).bindTooltip(`${kkUtama.Nama} (${rumah.kkIds.length} KK)`);
+      marker.on('click', () => tampilkanPopup(kkUtama));
+      markersLayer.addLayer(marker);
+      coordsList.push([rumah.Lat, rumah.Lng]);
       jumlahMarker += 1;
     } else {
       belumList.push({ rumah, kkUtama });
@@ -291,8 +338,7 @@ const terapkanFilterPeta = () => {
   });
 
   if (jumlahMarker > 0 && (dusunVal || rwVal || rtVal)) {
-    map.fitBounds(bounds);
-    if (jumlahMarker === 1) map.setZoom(19);
+    map.fitBounds(coordsList, { padding: [30, 30], maxZoom: 19 });
   }
 
   const infoEl = document.getElementById('infoFilterPeta');
@@ -325,55 +371,55 @@ const tampilkanSemuaMarker = () => {
   if (document.getElementById('filterRTSelect')) document.getElementById('filterRTSelect').value = '';
   if (document.getElementById('filterStatusMap')) document.getElementById('filterStatusMap').value = 'semua';
   terapkanFilterPeta();
-}
+};
 
 const filterByRW = (rw) => {
   if (document.getElementById('filterRWSelect')) {
     document.getElementById('filterRWSelect').value = String(rw);
   }
   terapkanFilterPeta();
-}
+};
 
 const buatTabelRW = () => {
   let grouped = {};
   allKK.forEach(r => {
     let key = `RW ${r.RW}`;
-    if(!grouped[key]) grouped[key] = {jiwa: 0, l:0, p:0, rw: r.RW};
+    if (!grouped[key]) grouped[key] = { jiwa: 0, l: 0, p: 0, rw: r.RW };
     grouped[key].jiwa += r.Jumlah;
     grouped[key].l += r.L;
     grouped[key].p += r.P;
   });
-  let labels = Object.keys(grouped).sort((a,b)=> parseInt(a.split(' ')[1]) - parseInt(b.split(' ')[1]));
+  let labels = Object.keys(grouped).sort((a, b) => parseInt(a.split(' ')[1]) - parseInt(b.split(' ')[1]));
   let html = '<table class="w-full text-sm border"><thead class="bg-green-100"><tr><th class="border p-2">RW</th><th class="border p-2">L</th><th class="border p-2">P</th><th class="border p-2">Total</th></tr></thead><tbody>';
   labels.forEach(l => {
     let noRW = grouped[l].rw;
-    html += `<tr id="rowRW${noRW}" class="cursor-pointer hover:bg-gray-100" onclick="filterByRW(${noRW})"><td class="border p-2 text-center font-bold"><span class="inline-block w-3 h-3 rounded-full mr-1" style="background:${WARNA_HEX[noRW]}"></span>${l}</td><td class="border p-2 text-center text-blue-700">${grouped[l].l}</td><td class="border p-2 text-center text-pink-700">${grouped[l].p}</td><td class="border p-2 text-center font-bold">${grouped[l].jiwa}</td></tr>`;
+    html += `<tr id="rowRW${parseInt(noRW)}" class="cursor-pointer hover:bg-gray-100" onclick="filterByRW(${parseInt(noRW)})"><td class="border p-2 text-center font-bold"><span class="inline-block w-3 h-3 rounded-full mr-1" style="background:${WARNA_HEX[parseInt(noRW)] || '#166534'}"></span>${l}</td><td class="border p-2 text-center text-blue-700">${grouped[l].l}</td><td class="border p-2 text-center text-pink-700">${grouped[l].p}</td><td class="border p-2 text-center font-bold">${grouped[l].jiwa}</td></tr>`;
   });
   html += '</tbody></table>';
   document.getElementById('tabelRW').innerHTML = html;
-}
+};
 
 const buatTabelRT = () => {
   let rtPerRW = {};
   allKK.forEach(d => {
     let rw = d.RW;
     let rt = parseInt(d.RT);
-    if(!rtPerRW[rw]) rtPerRW[rw] = 0;
-    if(rt > rtPerRW[rw]) rtPerRW[rw] = rt;
+    if (!rtPerRW[rw]) rtPerRW[rw] = 0;
+    if (rt > rtPerRW[rw]) rtPerRW[rw] = rt;
   });
   let html = '<table class="w-full text-xs border"><thead class="bg-blue-100 sticky top-0"><tr><th class="border p-1">RT/RW</th><th class="border p-1 text-blue-700">L</th><th class="border p-1 text-pink-700">P</th><th class="border p-1">Total</th></tr></thead><tbody>';
-  Object.keys(rtPerRW).sort((a,b)=>a-b).forEach(rw => {
-    for(let rt=1; rt<=rtPerRW[rw]; rt++){
-      let dataRT = allKK.filter(d => d.RT==rt && d.RW==rw);
-      let total = dataRT.reduce((sum,d)=>sum+d.Jumlah,0);
-      let l = dataRT.reduce((sum,d)=>sum+d.L,0);
-      let p = dataRT.reduce((sum,d)=>sum+d.P,0);
+  Object.keys(rtPerRW).sort((a, b) => a - b).forEach(rw => {
+    for (let rt = 1; rt <= rtPerRW[rw]; rt++) {
+      let dataRT = allKK.filter(d => parseInt(d.RT) === rt && d.RW === rw);
+      let total = dataRT.reduce((sum, d) => sum + d.Jumlah, 0);
+      let l = dataRT.reduce((sum, d) => sum + d.L, 0);
+      let p = dataRT.reduce((sum, d) => sum + d.P, 0);
       html += `<tr><td class="border p-1 text-center font-bold">RT ${rt}/RW ${rw}</td><td class="border p-1 text-center text-blue-700">${l}</td><td class="border p-1 text-center text-pink-700">${p}</td><td class="border p-1 text-center font-bold">${total}</td></tr>`;
     }
   });
   html += '</tbody></table>';
   document.getElementById('tabelRT').innerHTML = html;
-}
+};
 
 const tampilkanPopup = (d) => {
   const rumah = (modelRelasional.rumahById && modelRelasional.rumahById[d.ID_Rumah]) || {};
@@ -383,29 +429,30 @@ const tampilkanPopup = (d) => {
   const namaKepalaGabungan = kkDiRumah.map(k => k.Nama).join(', ') || d.Nama;
 
   let jarak = "Belum dipetakan";
-  if(d.Lat && d.Lng){
+  let linkEarth = "";
+  if (d.Lat && d.Lng) {
     jarak = hitungJarak(parseFloat(d.Lat), parseFloat(d.Lng), KANTOR_DESA.lat, KANTOR_DESA.lng);
+    linkEarth = `<a href="https://earth.google.com/web/@${d.Lat},${d.Lng},100a,400d,35y,0h,0t,0r" target="_blank" rel="noopener" class="inline-block border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-md transition">Buka di Google Earth &nearr;</a>`;
   }
   const linkDetail = `detail-rumah.html?id=${encodeURIComponent(d.ID_Rumah || d.ID)}`;
-  document.getElementById('isiPopup').innerHTML = `<p><b>ID Rumah:</b> ${d.ID_Rumah || d.ID}</p><p><b>Kepala Keluarga:</b> ${namaKepalaGabungan}</p><p><b>Jumlah KK di Rumah:</b> ${kkDiRumah.length} KK (${totalAnggotaRumah} jiwa)</p><p><b>No KK (Publik):</b> ${sensorIdPublik(d['NO KK'])}</p><p><b>Alamat/Dusun:</b> ${normalisasiDusun(d.JALAN)}</p><p><b>RT/RW:</b> ${d.RT}/${d.RW}</p><p class="bg-amber-50 border border-amber-200 p-1.5 rounded text-xs"><b>Jarak ke Kantor Desa:</b> ${jarak}</p><div class="pt-1"><a href="${linkDetail}" class="inline-block bg-green-800 hover:bg-green-900 text-white text-xs font-semibold px-3 py-1.5 rounded-md transition">Buka Halaman Detail Rumah &rarr;</a></div>`;
+  document.getElementById('isiPopup').innerHTML = `<p><b>ID Rumah:</b> ${d.ID_Rumah || d.ID}</p><p><b>Kepala Keluarga:</b> ${namaKepalaGabungan}</p><p><b>Jumlah KK di Rumah:</b> ${kkDiRumah.length} KK (${totalAnggotaRumah} jiwa)</p><p><b>No KK (Publik):</b> ${sensorIdPublik(d['NO KK'])}</p><p><b>Alamat/Dusun:</b> ${normalisasiDusun(d.JALAN)}</p><p><b>RT/RW:</b> ${d.RT}/${d.RW}</p><p class="bg-amber-50 border border-amber-200 p-1.5 rounded text-xs"><b>Jarak ke Kantor Desa:</b> ${jarak}</p><div class="pt-1 flex flex-wrap gap-2"><a href="${linkDetail}" class="inline-block bg-green-800 hover:bg-green-900 text-white text-xs font-semibold px-3 py-1.5 rounded-md transition">Buka Halaman Detail Rumah &rarr;</a>${linkEarth}</div>`;
   let htmlAnggota = '';
   semuaAnggota.forEach((a, i) => {
-    htmlAnggota += `<tr><td class="border-b border-slate-100 p-1.5 text-center">${i+1}</td><td class="border-b border-slate-100 p-1.5">${a.Nama || a.NAMA_LENGKAP || '-'}</td><td class="border-b border-slate-100 p-1.5 font-mono">${sensorIdPublik(a.NIK)}</td><td class="border-b border-slate-100 p-1.5 text-center">${a.JENIS_KELAMIN || '-'}</td><td class="border-b border-slate-100 p-1.5">${a.KEDUDUKAN_KELUARGA || '-'}</td></tr>`;
+    htmlAnggota += `<tr><td class="border-b border-slate-100 p-1.5 text-center">${i + 1}</td><td class="border-b border-slate-100 p-1.5">${a.Nama || a.NAMA_LENGKAP || '-'}</td><td class="border-b border-slate-100 p-1.5 font-mono">${sensorIdPublik(a.NIK)}</td><td class="border-b border-slate-100 p-1.5 text-center">${a.JENIS_KELAMIN || '-'}</td><td class="border-b border-slate-100 p-1.5">${a.KEDUDUKAN_KELUARGA || '-'}</td></tr>`;
   });
   document.getElementById('tabelAnggotaPopup').innerHTML = htmlAnggota;
+
   const fotoEl = document.getElementById('fotoPopup');
   const placeholderFoto = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" viewBox="0 0 400 200"><rect fill="#f3f4f6" width="400" height="200"/><text fill="#9ca3af" font-family="sans-serif" font-size="16" font-weight="bold" x="50%" y="50%" dominant-baseline="middle" text-anchor="middle">Tidak Ada Foto</text></svg>');
   fotoEl.onerror = () => { fotoEl.onerror = null; fotoEl.src = placeholderFoto; };
   fotoEl.src = d.Foto ? d.Foto : placeholderFoto;
-  initMapPopup(parseFloat(d.Lat), parseFloat(d.Lng)); // PANGGIL MAP 3D
+
   document.getElementById('popupDetail').classList.remove('hidden');
   document.getElementById('popupDetail').classList.add('flex');
-}
+  initMapPopup(parseFloat(d.Lat), parseFloat(d.Lng));
+};
 
 const tutupPopup = () => {
   document.getElementById('popupDetail').classList.add('hidden');
   document.getElementById('popupDetail').classList.remove('flex');
-  if(mapPopup){ // bersihin map popup biar gak numpuk
-    google.maps.event.clearInstanceListeners(mapPopup);
-  }
-}
+};

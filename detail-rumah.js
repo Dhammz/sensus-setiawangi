@@ -8,11 +8,23 @@ const PLACEHOLDER_FOTO = "data:image/svg+xml;charset=UTF-8," + encodeURIComponen
 let map = null;
 let marker = null;
 
+document.addEventListener('DOMContentLoaded', () => {
+  initMap();
+});
+
 window.initMap = function() {
-  map = new google.maps.Map(document.getElementById("map"), {
-    center: KANTOR_DESA,
+  const satelit = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    { maxZoom: 20, attribution: 'Citra Satelit &copy; Esri' }
+  );
+  const label = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+    { maxZoom: 20, opacity: 0.85 }
+  );
+  map = L.map('map', {
+    center: [KANTOR_DESA.lat, KANTOR_DESA.lng],
     zoom: 16,
-    mapTypeId: 'satellite'
+    layers: [satelit, label]
   });
   muatDetailRumah();
 };
@@ -72,14 +84,15 @@ const muatDetailRumah = () => {
       if (rumah.terpetakan) {
         statusEl.innerText = 'Terpetakan';
         statusEl.className = 'text-xs font-medium px-2.5 py-0.5 rounded bg-green-50 text-green-800 border border-green-200';
-        map.setCenter({ lat: rumah.Lat, lng: rumah.Lng });
-        map.setZoom(19);
-        if (marker) marker.setMap(null);
-        marker = new google.maps.Marker({
-          position: { lat: rumah.Lat, lng: rumah.Lng },
-          map,
-          title: `Rumah ${rumah.ID_Rumah}`
-        });
+        map.setView([rumah.Lat, rumah.Lng], 19);
+        if (marker) map.removeLayer(marker);
+        marker = L.circleMarker([rumah.Lat, rumah.Lng], {
+          radius: 8,
+          fillColor: '#166534',
+          color: '#ffffff',
+          weight: 2,
+          fillOpacity: 1
+        }).addTo(map).bindTooltip(`Rumah ${rumah.ID_Rumah}`);
       } else {
         statusEl.innerText = 'Belum dipetakan';
         statusEl.className = 'text-xs font-medium px-2.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200';
