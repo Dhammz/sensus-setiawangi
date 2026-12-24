@@ -17,7 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 const pulihkanSesiAdmin = () => {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(ADMIN_SESSION_KEY) || 'null');
+    const saved = JSON.parse(localStorage.getItem(ADMIN_SESSION_KEY) || 'null');
     if (saved && saved.token && saved.petugas && String(saved.petugas.Role || '').toUpperCase() === 'ADMIN') {
       if (!saved.expired || new Date(saved.expired).getTime() > Date.now()) {
         adminSession = saved;
@@ -97,7 +97,7 @@ const handleLoginAdmin = async (e) => {
       return;
     }
     adminSession = { token: data.token, expired: data.expired, petugas: data.petugas };
-    sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(adminSession));
+    localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(adminSession));
     setStatusLoginAdmin('', '');
     tampilkanWorkspaceAdmin();
     muatDataAdmin();
@@ -111,7 +111,7 @@ const handleLoginAdmin = async (e) => {
 
 const handleLogoutAdmin = () => {
   adminSession = null;
-  sessionStorage.removeItem(ADMIN_SESSION_KEY);
+  localStorage.removeItem(ADMIN_SESSION_KEY);
   tampilkanLoginAdmin();
 };
 

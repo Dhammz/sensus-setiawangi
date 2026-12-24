@@ -15,11 +15,11 @@ document.addEventListener('DOMContentLoaded', () => {
 window.initMap = function() {
   const satelit = L.tileLayer(
     'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    { maxZoom: 20, attribution: 'Citra Satelit &copy; Esri' }
+    { maxNativeZoom: 18, maxZoom: 21, attribution: 'Citra Satelit &copy; Esri' }
   );
   const label = L.tileLayer(
     'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-    { maxZoom: 20, opacity: 0.85 }
+    { maxNativeZoom: 17, maxZoom: 21, opacity: 0.85 }
   );
   map = L.map('map', {
     center: [KANTOR_DESA.lat, KANTOR_DESA.lng],

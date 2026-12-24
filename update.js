@@ -18,12 +18,12 @@ let fotoBase64 = "";
 
 const buatTileSatelit = () => L.tileLayer(
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-  { maxZoom: 20, attribution: 'Citra Satelit &copy; Esri' }
+  { maxNativeZoom: 18, maxZoom: 21, attribution: 'Citra Satelit &copy; Esri' }
 );
 
 const buatTileLabel = () => L.tileLayer(
   'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-  { maxZoom: 20, opacity: 0.85 }
+  { maxNativeZoom: 17, maxZoom: 21, opacity: 0.85 }
 );
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -54,8 +54,8 @@ window.initMap = function() {
   document.getElementById('btnGPS').onclick = ambilLokasiGPS;
   document.getElementById('btnResetForm').onclick = resetFormUpdate;
   document.getElementById('inputFoto').addEventListener('change', handlePilihFoto);
-  document.getElementById('inputLat').addEventListener('change', syncMarkerDariInput);
-  document.getElementById('inputLng').addEventListener('change', syncMarkerDariInput);
+  document.getElementById('inputLat').addEventListener('input', syncMarkerDariInput);
+  document.getElementById('inputLng').addEventListener('input', syncMarkerDariInput);
   document.getElementById('formUpdateKK').addEventListener('submit', simpanUpdateData);
 
   const previewEl = document.getElementById('previewFoto');
@@ -70,7 +70,7 @@ window.initMap = function() {
 
 const pulihkanSesi = () => {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+    const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
     if (saved && saved.token && saved.petugas && (!saved.expired || new Date(saved.expired).getTime() > Date.now())) {
       sessionPetugas = saved;
       tampilkanRuangKerja();
@@ -189,7 +189,7 @@ const handleRegisterPetugas = async (e) => {
 
   if (data && data.ok) {
     sessionPetugas = { mode: 'modular', token: data.token, expired: data.expired, petugas: data.petugas };
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(sessionPetugas));
+    localStorage.setItem(SESSION_KEY, JSON.stringify(sessionPetugas));
     setStatusRegister('', '');
     tampilkanRuangKerja();
     muatDataPenugasan();
@@ -213,7 +213,7 @@ const handleRegisterPetugas = async (e) => {
       expired: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString(),
       petugas
     };
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(sessionPetugas));
+    localStorage.setItem(SESSION_KEY, JSON.stringify(sessionPetugas));
     setStatusRegister('', '');
     tampilkanRuangKerja();
     muatDataPenugasan();
@@ -249,7 +249,7 @@ const handleLoginPetugas = async (e) => {
 
   if (data && data.ok) {
     sessionPetugas = { mode: 'modular', token: data.token, expired: data.expired, petugas: data.petugas };
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(sessionPetugas));
+    localStorage.setItem(SESSION_KEY, JSON.stringify(sessionPetugas));
     setStatusLogin('', '');
     tampilkanRuangKerja();
     muatDataPenugasan();
@@ -271,7 +271,7 @@ const handleLoginPetugas = async (e) => {
       expired: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString(),
       petugas: akun.petugas
     };
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(sessionPetugas));
+    localStorage.setItem(SESSION_KEY, JSON.stringify(sessionPetugas));
     setStatusLogin('', '');
     tampilkanRuangKerja();
     muatDataPenugasan();
@@ -285,7 +285,7 @@ const handleLoginPetugas = async (e) => {
 
 const handleLogoutPetugas = () => {
   sessionPetugas = null;
-  sessionStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(SESSION_KEY);
   resetFormUpdate();
   tampilkanPanelLogin();
 };
@@ -299,11 +299,17 @@ const muatDataPenugasan = async () => {
       const res = await fetch(URL_API);
       const raw = await res.json();
       model = APP_CONFIG.bangunModelRelasional(raw);
-      const wil = (sessionPetugas.petugas.Wilayah || '').toLowerCase().trim();
+      const wil = (sessionPetugas.petugas.Wilayah || '').toLowerCase().replace(/\s+/g, '');
+      const rwMatch = wil.match(/rw0*(\d+)/);
+      const rtMatch = wil.match(/rt0*(\d+)/);
       if (wil && wil !== 'semua') {
-        allKK = model.kkList.filter(k =>
-          `rt ${k.RT} rw ${k.RW} ${k.JALAN} ${k.Alamat}`.toLowerCase().includes(wil)
-        );
+        allKK = model.kkList.filter(k => {
+          if (rwMatch && parseInt(k.RW) !== parseInt(rwMatch[1])) return false;
+          if (rtMatch && parseInt(k.RT) !== parseInt(rtMatch[1])) return false;
+          if (rwMatch || rtMatch) return true;
+          const teks = `${k.RT} ${k.RW} ${k.JALAN} ${k.Alamat}`.toLowerCase().replace(/\s+/g, '');
+          return teks.includes(wil);
+        });
       } else {
         allKK = model.kkList;
       }
@@ -584,8 +590,9 @@ const resetFormUpdate = () => {
 
 const simpanUpdateData = async (e) => {
   e.preventDefault();
-  if (!sessionPetugas || !selectedKK) {
-    tampilkanStatusSimpan('error', 'Silakan login dan pilih KK penugasan terlebih dahulu.');
+  const inputNoKK = document.getElementById('inputNoKK').value.trim();
+  if (!sessionPetugas || !inputNoKK) {
+    tampilkanStatusSimpan('error', 'Silakan login dan isi ID KK / Nomor KK terlebih dahulu.');
     return;
   }
 
@@ -596,7 +603,7 @@ const simpanUpdateData = async (e) => {
   const isLegacy = sessionPetugas.mode === 'legacy-api';
   const payload = isLegacy
     ? {
-        NO_KK: selectedKK['NO KK'] || selectedKK.ID_KK,
+        NO_KK: inputNoKK,
         Nama_KK: document.getElementById('inputNamaKK').value.trim(),
         JALAN: document.getElementById('inputJalan').value.trim(),
         RT: document.getElementById('inputRT').value.trim(),
@@ -610,8 +617,8 @@ const simpanUpdateData = async (e) => {
     : {
         action: 'update_rumah_kk',
         token: sessionPetugas.token,
-        ID_Rumah: selectedKK.ID_Rumah,
-        ID_KK: selectedKK.ID_KK,
+        ID_Rumah: (selectedKK && selectedKK.ID_Rumah) || inputNoKK,
+        ID_KK: (selectedKK && selectedKK.ID_KK) || inputNoKK,
         Nama_KK: document.getElementById('inputNamaKK').value.trim(),
         JALAN: document.getElementById('inputJalan').value.trim(),
         RT: document.getElementById('inputRT').value.trim(),
@@ -628,11 +635,45 @@ const simpanUpdateData = async (e) => {
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload)
     });
+    const latNum = parseFloat(document.getElementById('inputLat').value.trim());
+    const lngNum = parseFloat(document.getElementById('inputLng').value.trim());
+    const updateMarkerLokal = () => {
+      if (!isNaN(latNum) && !isNaN(lngNum)) {
+        const target = model.kkById[inputNoKK] || selectedKK;
+        if (target) {
+          target.Lat = latNum;
+          target.Lng = lngNum;
+          target.terpetakan = true;
+        } else {
+          const baru = {
+            ID: inputNoKK,
+            ID_KK: inputNoKK,
+            ID_Rumah: inputNoKK,
+            Nama: document.getElementById('inputNamaKK').value.trim() || inputNoKK,
+            RT: document.getElementById('inputRT').value.trim() || '-',
+            RW: document.getElementById('inputRW').value.trim() || '-',
+            JALAN: document.getElementById('inputJalan').value.trim() || '-',
+            Lat: latNum,
+            Lng: lngNum,
+            terpetakan: true,
+            Jumlah: 1,
+            anggota: []
+          };
+          model.kkById[inputNoKK] = baru;
+          allKK.unshift(baru);
+        }
+        tampilkanSemuaMarker();
+        map.setView([latNum, lngNum], 19);
+      }
+    };
+
     if (isLegacy) {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       sessionStorage.removeItem('sensus_public_payload_cache');
-      tampilkanStatusSimpan('success', 'Data KK berhasil dikirim ke API.');
-      muatDataPenugasan();
+      updateMarkerLokal();
+      tampilkanStatusSimpan('success', 'Data KK dan koordinat berhasil disimpan & ditampilkan di peta.');
+      await muatDataPenugasan();
+      updateMarkerLokal();
       return;
     }
     const data = await res.json();
@@ -641,8 +682,10 @@ const simpanUpdateData = async (e) => {
       return;
     }
     sessionStorage.removeItem('sensus_public_payload_cache');
+    updateMarkerLokal();
     tampilkanStatusSimpan('success', data.message || 'Data berhasil diperbarui.');
-    muatDataPenugasan();
+    await muatDataPenugasan();
+    updateMarkerLokal();
   } catch (err) {
     console.error(err);
     tampilkanStatusSimpan('error', 'Gagal menyimpan data. Periksa koneksi dan deployment Apps Script.');
