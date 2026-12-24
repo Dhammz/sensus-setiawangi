@@ -56,6 +56,9 @@ function doPost(e) {
     if (action === 'login_petugas') {
       return jsonResponse(loginPetugas_(body.id_sensus, body.pin));
     }
+    if (action === 'register_petugas') {
+      return jsonResponse(registerPetugas_(body));
+    }
     if (action === 'petugas_bundle') {
       return jsonResponse(getPetugasBundle_(body.token));
     }
@@ -315,6 +318,68 @@ function hashPin_(pin) {
   return digest.map(b => ('0' + (b & 0xFF).toString(16)).slice(-2)).join('');
 }
 
+function ensureSheetWithHeaders_(sheetName, headers) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(sheetName);
+  if (!sh) {
+    sh = ss.insertSheet(sheetName);
+  }
+  if (sh.getLastRow() === 0) {
+    sh.appendRow(headers);
+  }
+  return sh;
+}
+
+function registerPetugas_(body) {
+  const idSensus = String(body.id_sensus || '').trim();
+  const nama = String(body.nama_petugas || '').trim();
+  const pin = String(body.pin || '').trim();
+  const wilayah = String(body.wilayah || '').trim();
+
+  if (!idSensus || !nama || pin.length < 4) {
+    return { ok: false, error: 'ID Sensus, Nama Petugas, dan PIN (minimal 4 karakter) wajib diisi.' };
+  }
+
+  const sheet = ensureSheetWithHeaders_(SHEETS.PETUGAS, [
+    'ID_Sensus', 'Nama_Petugas', 'Status_Aktif', 'PIN_Hash', 'Role', 'Token', 'Token_Expired'
+  ]);
+  const rows = getSheetRows_(SHEETS.PETUGAS);
+  const exists = rows.some(p => String(p.ID_Sensus).trim().toLowerCase() === idSensus.toLowerCase());
+  if (exists) {
+    return { ok: false, error: 'ID Sensus "' + idSensus + '" sudah terdaftar. Gunakan ID lain atau silakan masuk.' };
+  }
+
+  const token = Utilities.getUuid();
+  const expired = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString();
+  sheet.appendRow([
+    idSensus,
+    nama,
+    'AKTIF',
+    hashPin_(pin),
+    'Petugas',
+    token,
+    expired
+  ]);
+
+  if (wilayah) {
+    const tgsSheet = ensureSheetWithHeaders_(SHEETS.PENUGASAN, [
+      'ID_Sensus', 'ID_Rumah', 'ID_KK', 'Wilayah_RT_RW', 'Status'
+    ]);
+    tgsSheet.appendRow([idSensus, '', '', wilayah, 'AKTIF']);
+  }
+
+  return {
+    ok: true,
+    token,
+    expired,
+    petugas: {
+      ID_Sensus: idSensus,
+      Nama_Petugas: nama,
+      Role: 'Petugas'
+    }
+  };
+}
+
 function loginPetugas_(idSensus, pin) {
   const idKey = String(idSensus || '').trim();
   if (!idKey || !pin) return { ok: false, error: 'ID Sensus dan PIN wajib diisi.' };
@@ -376,12 +441,35 @@ function validateToken_(token) {
 function getPetugasBundle_(token) {
   const petugas = validateToken_(token);
   if (!petugas) return { ok: false, error: 'Sesi tidak valid atau kedaluwarsa.' };
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
   const penugasan = getSheetRows_(SHEETS.PENUGASAN).filter(x => String(x.ID_Sensus) === String(petugas.ID_Sensus));
-  const allowedRumah = new Set(penugasan.map(x => String(x.ID_Rumah)));
-  const allowedKK = new Set(penugasan.map(x => String(x.ID_KK)));
-  const isAdmin = String(petugas.Role || '').toUpperCase() === 'ADMIN';
+  const allowedRumah = new Set(penugasan.map(x => String(x.ID_Rumah)).filter(Boolean));
+  const allowedKK = new Set(penugasan.map(x => String(x.ID_KK)).filter(Boolean));
+  const allowedWilayah = penugasan.map(x => String(x.Wilayah_RT_RW || '').toLowerCase().trim()).filter(Boolean);
+  const isAdmin = String(petugas.Role || '').toUpperCase() === 'ADMIN' || allowedWilayah.includes('semua') || penugasan.length === 0;
 
-  const rumah = getSheetRows_(SHEETS.RUMAH).filter(r => isAdmin || allowedRumah.has(String(r.ID_Rumah)));
+  // Fallback jika sheet modular Data_Rumah belum dibuat (masih 1 sheet datar)
+  if (!ss.getSheetByName(SHEETS.RUMAH) || !ss.getSheetByName(SHEETS.KK)) {
+    const firstSheet = ss.getSheets()[0];
+    const flat = firstSheet ? getSheetRows_(firstSheet.getName()) : [];
+    const riwayat = getSheetRows_(SHEETS.RIWAYAT)
+      .filter(r => isAdmin || String(r.ID_Sensus) === String(petugas.ID_Sensus))
+      .slice(-15)
+      .reverse();
+    return {
+      ok: true,
+      mode: 'legacy',
+      petugas: { ID_Sensus: petugas.ID_Sensus, Nama_Petugas: petugas.Nama_Petugas, Role: petugas.Role || 'Petugas' },
+      flat,
+      riwayat
+    };
+  }
+
+  const rumah = getSheetRows_(SHEETS.RUMAH).filter(r => {
+    if (isAdmin || allowedRumah.has(String(r.ID_Rumah))) return true;
+    const wil = ('rt ' + r.RT + ' rw ' + r.RW + ' ' + r.Dusun).toLowerCase();
+    return allowedWilayah.some(w => wil.includes(w));
+  });
   const rumahIds = new Set(rumah.map(r => String(r.ID_Rumah)));
   const kk = getSheetRows_(SHEETS.KK).filter(k => isAdmin || allowedKK.has(String(k.ID_KK)) || rumahIds.has(String(k.ID_Rumah)));
   const kkIds = new Set(kk.map(k => String(k.ID_KK)));
@@ -423,14 +511,19 @@ function updateDataPetugas_(body) {
   if (!petugas) return { ok: false, error: 'Akses ditolak. Silakan login petugas terlebih dahulu.' };
 
   const penugasan = getSheetRows_(SHEETS.PENUGASAN).filter(x => String(x.ID_Sensus) === String(petugas.ID_Sensus));
-  const isAdmin = String(petugas.Role || '').toUpperCase() === 'ADMIN';
-  const allowedRumah = new Set(penugasan.map(x => String(x.ID_Rumah)));
-  const allowedKK = new Set(penugasan.map(x => String(x.ID_KK)));
+  const allowedRumah = new Set(penugasan.map(x => String(x.ID_Rumah)).filter(Boolean));
+  const allowedKK = new Set(penugasan.map(x => String(x.ID_KK)).filter(Boolean));
+  const allowedWilayah = penugasan.map(x => String(x.Wilayah_RT_RW || '').toLowerCase().trim()).filter(Boolean);
+  const isAdmin = String(petugas.Role || '').toUpperCase() === 'ADMIN' || allowedWilayah.includes('semua') || penugasan.length === 0;
 
   const idRumah = String(body.ID_Rumah || '').trim();
   const idKK = String(body.ID_KK || '').trim();
   if (!isAdmin && !allowedRumah.has(idRumah) && !allowedKK.has(idKK)) {
-    return { ok: false, error: 'Anda tidak memiliki penugasan untuk rumah/KK ini.' };
+    const wilReq = ('rt ' + (body.RT || '') + ' rw ' + (body.RW || '') + ' ' + (body.JALAN || '')).toLowerCase();
+    const matchWil = allowedWilayah.some(w => wilReq.includes(w));
+    if (!matchWil) {
+      return { ok: false, error: 'Anda tidak memiliki penugasan untuk rumah/KK ini.' };
+    }
   }
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();

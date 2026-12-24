@@ -41,7 +41,10 @@ window.initMap = function() {
     setKoordinatPicker(e.latlng.lat, e.latlng.lng);
   });
 
+  document.getElementById('tabLoginBtn').onclick = () => switchTabAuth('login');
+  document.getElementById('tabRegisterBtn').onclick = () => switchTabAuth('register');
   document.getElementById('formLoginPetugas').addEventListener('submit', handleLoginPetugas);
+  document.getElementById('formRegisterPetugas').addEventListener('submit', handleRegisterPetugas);
   document.getElementById('btnLogoutPetugas').onclick = handleLogoutPetugas;
   document.getElementById('btnSearchData').onclick = cariDataUpdate;
   document.getElementById('searchData').addEventListener('keyup', (e) => {
@@ -109,6 +112,69 @@ const setStatusLogin = (tipe, pesan) => {
   el.innerText = pesan;
 };
 
+const switchTabAuth = (mode) => {
+  const isLogin = mode === 'login';
+  document.getElementById('formLoginPetugas').classList.toggle('hidden', !isLogin);
+  document.getElementById('formRegisterPetugas').classList.toggle('hidden', isLogin);
+  document.getElementById('tabLoginBtn').className = isLogin
+    ? 'py-1.5 rounded bg-white text-green-800 shadow-xs cursor-pointer'
+    : 'py-1.5 rounded text-slate-600 hover:text-slate-900 cursor-pointer';
+  document.getElementById('tabRegisterBtn').className = !isLogin
+    ? 'py-1.5 rounded bg-white text-green-800 shadow-xs cursor-pointer'
+    : 'py-1.5 rounded text-slate-600 hover:text-slate-900 cursor-pointer';
+};
+
+const setStatusRegister = (tipe, pesan) => {
+  const el = document.getElementById('statusRegister');
+  if (!pesan) {
+    el.className = 'hidden text-xs font-medium px-3 py-2 rounded-md';
+    el.innerText = '';
+    return;
+  }
+  const styles = {
+    info: 'bg-sky-50 text-sky-800 border border-sky-200',
+    error: 'bg-rose-50 text-rose-800 border border-rose-200'
+  };
+  el.className = `text-xs font-medium px-3 py-2 rounded-md ${styles[tipe] || styles.info}`;
+  el.innerText = pesan;
+};
+
+const handleRegisterPetugas = async (e) => {
+  e.preventDefault();
+  const id_sensus = document.getElementById('regIdSensus').value.trim();
+  const nama_petugas = document.getElementById('regNamaPetugas').value.trim();
+  const pin = document.getElementById('regPin').value.trim();
+  const wilayah = document.getElementById('regWilayah').value.trim();
+  const btn = document.getElementById('btnRegisterPetugas');
+
+  btn.disabled = true;
+  setStatusRegister('info', 'Mendaftarkan ID Sensus baru ke server...');
+
+  try {
+    const res = await fetch(URL_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'register_petugas', id_sensus, nama_petugas, pin, wilayah })
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      setStatusRegister('error', data.error || 'Gagal membuat ID Sensus.');
+      return;
+    }
+
+    sessionPetugas = { token: data.token, expired: data.expired, petugas: data.petugas };
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(sessionPetugas));
+    setStatusRegister('', '');
+    tampilkanRuangKerja();
+    muatDataPenugasan();
+  } catch (err) {
+    console.error(err);
+    setStatusRegister('error', 'Gagal terhubung ke server Apps Script.');
+  } finally {
+    btn.disabled = false;
+  }
+};
+
 const handleLoginPetugas = async (e) => {
   e.preventDefault();
   const idSensus = document.getElementById('loginIdSensus').value.trim();
@@ -167,12 +233,16 @@ const muatDataPenugasan = async () => {
       return;
     }
 
-    model = APP_CONFIG.bangunModelRelasional({
-      mode: 'modular',
-      rumah: (payload.rumah || []).map(r => Object.assign({}, r, { Foto_Disetujui: true, Status_Publikasi: true })),
-      kk: (payload.kk || []).map(k => Object.assign({}, k, { No_KK_Masked: k.No_KK || k.ID_KK })),
-      penduduk: (payload.penduduk || []).map(p => Object.assign({}, p, { NIK_Masked: p.NIK || '-' }))
-    });
+    if (payload.mode === 'legacy') {
+      model = APP_CONFIG.bangunModelRelasional(payload.flat || []);
+    } else {
+      model = APP_CONFIG.bangunModelRelasional({
+        mode: 'modular',
+        rumah: (payload.rumah || []).map(r => Object.assign({}, r, { Foto_Disetujui: true, Status_Publikasi: true })),
+        kk: (payload.kk || []).map(k => Object.assign({}, k, { No_KK_Masked: k.No_KK || k.ID_KK })),
+        penduduk: (payload.penduduk || []).map(p => Object.assign({}, p, { NIK_Masked: p.NIK || '-' }))
+      });
+    }
     allKK = model.kkList;
     document.getElementById('statusCloud').innerText = `${allKK.length} KK Penugasan`;
     tampilkanDaftarKK(allKK);

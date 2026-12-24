@@ -80,10 +80,17 @@ const terapkanPayload = (payload) => {
   if (currentKeyword.length >= 2) {
     cariDataUpdate();
   } else {
-    tampilkanDaftarHasil(allKK, `Menampilkan ${Math.min(allKK.length, 60)} dari ${allKK.length} KK. Ketik untuk mencari cepat:`);
+    tampilkanPromptCari();
   }
 
   if (map) tampilkanSemuaMarker();
+};
+
+const tampilkanPromptCari = () => {
+  const hasilDiv = document.getElementById('hasilSearch');
+  if (hasilDiv) {
+    hasilDiv.innerHTML = `<p class="text-slate-400 text-center py-8 text-xs sm:text-sm">Ketik minimal 2 karakter (Nama, NIK, ID Penduduk, ID Rumah, atau Dusun) untuk menampilkan hasil pencarian.</p>`;
+  }
 };
 
 const loadDataDariCloud = () => {
@@ -140,7 +147,7 @@ const cariDataUpdate = () => {
   if (!dataSiap) return;
   const keyword = (document.getElementById('searchData').value || '').toLowerCase().trim();
   if (keyword.length < 2) {
-    tampilkanDaftarHasil(allKK, `Menampilkan ${Math.min(allKK.length, 60)} dari ${allKK.length} KK:`);
+    tampilkanPromptCari();
     return;
   }
 
