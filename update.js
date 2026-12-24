@@ -1,6 +1,7 @@
 const URL_API = APP_CONFIG.URL_API;
 const KANTOR_DESA = APP_CONFIG.KANTOR_DESA;
 const SESSION_KEY = 'sensus_petugas_session';
+const LOCAL_PETUGAS_KEY = 'sensus_petugas_registry';
 
 const PLACEHOLDER_FOTO = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" viewBox="0 0 400 200"><rect fill="#f1f5f9" width="400" height="200"/><text fill="#64748b" font-family="sans-serif" font-size="14" font-weight="600" x="50%" y="50%" dominant-baseline="middle" text-anchor="middle">Belum Ada Foto</text></svg>'
@@ -139,6 +140,29 @@ const setStatusRegister = (tipe, pesan) => {
   el.innerText = pesan;
 };
 
+const getLocalRegistry = () => {
+  try {
+    return JSON.parse(localStorage.getItem(LOCAL_PETUGAS_KEY) || '{}');
+  } catch (e) {
+    return {};
+  }
+};
+
+const saveLocalRegistry = (reg) => {
+  try {
+    localStorage.setItem(LOCAL_PETUGAS_KEY, JSON.stringify(reg));
+  } catch (e) {
+    console.error(e);
+  }
+};
+
+const isLegacyApiError = (data, err) => {
+  if (err) return true;
+  if (!data || typeof data !== 'object') return true;
+  const msg = String(data.error || '');
+  return msg.includes("reading '0'") || msg.includes('Action POST tidak dikenali');
+};
+
 const handleRegisterPetugas = async (e) => {
   e.preventDefault();
   const id_sensus = document.getElementById('regIdSensus').value.trim();
@@ -148,31 +172,57 @@ const handleRegisterPetugas = async (e) => {
   const btn = document.getElementById('btnRegisterPetugas');
 
   btn.disabled = true;
-  setStatusRegister('info', 'Mendaftarkan ID Sensus baru ke server...');
+  setStatusRegister('info', 'Mendaftarkan ID Sensus...');
 
+  let data = null;
+  let fetchErr = null;
   try {
     const res = await fetch(URL_API, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'register_petugas', id_sensus, nama_petugas, pin, wilayah })
     });
-    const data = await res.json();
-    if (!data.ok) {
-      setStatusRegister('error', data.error || 'Gagal membuat ID Sensus.');
-      return;
-    }
+    data = await res.json();
+  } catch (err) {
+    fetchErr = err;
+  }
 
-    sessionPetugas = { token: data.token, expired: data.expired, petugas: data.petugas };
+  if (data && data.ok) {
+    sessionPetugas = { mode: 'modular', token: data.token, expired: data.expired, petugas: data.petugas };
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(sessionPetugas));
     setStatusRegister('', '');
     tampilkanRuangKerja();
     muatDataPenugasan();
-  } catch (err) {
-    console.error(err);
-    setStatusRegister('error', 'Gagal terhubung ke server Apps Script.');
-  } finally {
     btn.disabled = false;
+    return;
   }
+
+  if (isLegacyApiError(data, fetchErr)) {
+    const reg = getLocalRegistry();
+    if (reg[id_sensus]) {
+      setStatusRegister('error', `ID Sensus "${id_sensus}" sudah terdaftar. Silakan tab Masuk.`);
+      btn.disabled = false;
+      return;
+    }
+    const petugas = { ID_Sensus: id_sensus, Nama_Petugas: nama_petugas, Role: 'Petugas', Wilayah: wilayah };
+    reg[id_sensus] = { petugas, pin };
+    saveLocalRegistry(reg);
+    sessionPetugas = {
+      mode: 'legacy-api',
+      token: 'legacy-local',
+      expired: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString(),
+      petugas
+    };
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(sessionPetugas));
+    setStatusRegister('', '');
+    tampilkanRuangKerja();
+    muatDataPenugasan();
+    btn.disabled = false;
+    return;
+  }
+
+  setStatusRegister('error', (data && data.error) || 'Gagal membuat ID Sensus.');
+  btn.disabled = false;
 };
 
 const handleLoginPetugas = async (e) => {
@@ -182,31 +232,55 @@ const handleLoginPetugas = async (e) => {
   const btn = document.getElementById('btnLoginPetugas');
 
   btn.disabled = true;
-  setStatusLogin('info', 'Memverifikasi ID Sensus dan PIN ke server...');
+  setStatusLogin('info', 'Memverifikasi ID Sensus dan PIN...');
 
+  let data = null;
+  let fetchErr = null;
   try {
     const res = await fetch(URL_API, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'login_petugas', id_sensus: idSensus, pin })
     });
-    const data = await res.json();
-    if (!data.ok) {
-      setStatusLogin('error', data.error || 'Login gagal.');
-      return;
-    }
+    data = await res.json();
+  } catch (err) {
+    fetchErr = err;
+  }
 
-    sessionPetugas = { token: data.token, expired: data.expired, petugas: data.petugas };
+  if (data && data.ok) {
+    sessionPetugas = { mode: 'modular', token: data.token, expired: data.expired, petugas: data.petugas };
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(sessionPetugas));
     setStatusLogin('', '');
     tampilkanRuangKerja();
     muatDataPenugasan();
-  } catch (err) {
-    console.error(err);
-    setStatusLogin('error', 'Gagal terhubung ke server Apps Script.');
-  } finally {
     btn.disabled = false;
+    return;
   }
+
+  if (isLegacyApiError(data, fetchErr)) {
+    const reg = getLocalRegistry();
+    const akun = reg[idSensus];
+    if (!akun || akun.pin !== pin) {
+      setStatusLogin('error', 'ID Sensus belum terdaftar atau PIN salah. Gunakan tab "Buat ID Sensus" jika baru pertama kali.');
+      btn.disabled = false;
+      return;
+    }
+    sessionPetugas = {
+      mode: 'legacy-api',
+      token: 'legacy-local',
+      expired: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString(),
+      petugas: akun.petugas
+    };
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(sessionPetugas));
+    setStatusLogin('', '');
+    tampilkanRuangKerja();
+    muatDataPenugasan();
+    btn.disabled = false;
+    return;
+  }
+
+  setStatusLogin('error', (data && data.error) || 'Login gagal.');
+  btn.disabled = false;
 };
 
 const handleLogoutPetugas = () => {
@@ -218,7 +292,31 @@ const handleLogoutPetugas = () => {
 
 const muatDataPenugasan = async () => {
   if (!sessionPetugas) return;
-  document.getElementById('statusCloud').innerText = 'Memuat penugasan...';
+  document.getElementById('statusCloud').innerText = 'Memuat data...';
+
+  if (sessionPetugas.mode === 'legacy-api') {
+    try {
+      const res = await fetch(URL_API);
+      const raw = await res.json();
+      model = APP_CONFIG.bangunModelRelasional(raw);
+      const wil = (sessionPetugas.petugas.Wilayah || '').toLowerCase().trim();
+      if (wil && wil !== 'semua') {
+        allKK = model.kkList.filter(k =>
+          `rt ${k.RT} rw ${k.RW} ${k.JALAN} ${k.Alamat}`.toLowerCase().includes(wil)
+        );
+      } else {
+        allKK = model.kkList;
+      }
+      document.getElementById('statusCloud').innerText = `${allKK.length} KK`;
+      tampilkanDaftarKK(allKK);
+      tampilkanSemuaMarker();
+      renderRiwayatPetugas([]);
+    } catch (err) {
+      console.error(err);
+      document.getElementById('statusCloud').innerText = 'Gagal memuat data';
+    }
+    return;
+  }
 
   try {
     const res = await fetch(URL_API, {
@@ -493,22 +591,36 @@ const simpanUpdateData = async (e) => {
 
   const btn = document.getElementById('btnSimpanUpdate');
   btn.disabled = true;
-  tampilkanStatusSimpan('info', 'Memvalidasi penugasan dan menyimpan pembaruan ke Google Sheets...');
+  tampilkanStatusSimpan('info', 'Menyimpan pembaruan ke Google Sheets...');
 
-  const payload = {
-    action: 'update_rumah_kk',
-    token: sessionPetugas.token,
-    ID_Rumah: selectedKK.ID_Rumah,
-    ID_KK: selectedKK.ID_KK,
-    Nama_KK: document.getElementById('inputNamaKK').value.trim(),
-    JALAN: document.getElementById('inputJalan').value.trim(),
-    RT: document.getElementById('inputRT').value.trim(),
-    RW: document.getElementById('inputRW').value.trim(),
-    Lat: document.getElementById('inputLat').value.trim(),
-    Lng: document.getElementById('inputLng').value.trim(),
-    Catatan: document.getElementById('inputCatatan').value.trim(),
-    Foto: fotoBase64
-  };
+  const isLegacy = sessionPetugas.mode === 'legacy-api';
+  const payload = isLegacy
+    ? {
+        NO_KK: selectedKK['NO KK'] || selectedKK.ID_KK,
+        Nama_KK: document.getElementById('inputNamaKK').value.trim(),
+        JALAN: document.getElementById('inputJalan').value.trim(),
+        RT: document.getElementById('inputRT').value.trim(),
+        RW: document.getElementById('inputRW').value.trim(),
+        Lat: document.getElementById('inputLat').value.trim(),
+        Lng: document.getElementById('inputLng').value.trim(),
+        Petugas: document.getElementById('inputPetugas').value.trim(),
+        Foto: fotoBase64,
+        Waktu: new Date().toLocaleString('id-ID')
+      }
+    : {
+        action: 'update_rumah_kk',
+        token: sessionPetugas.token,
+        ID_Rumah: selectedKK.ID_Rumah,
+        ID_KK: selectedKK.ID_KK,
+        Nama_KK: document.getElementById('inputNamaKK').value.trim(),
+        JALAN: document.getElementById('inputJalan').value.trim(),
+        RT: document.getElementById('inputRT').value.trim(),
+        RW: document.getElementById('inputRW').value.trim(),
+        Lat: document.getElementById('inputLat').value.trim(),
+        Lng: document.getElementById('inputLng').value.trim(),
+        Catatan: document.getElementById('inputCatatan').value.trim(),
+        Foto: fotoBase64
+      };
 
   try {
     const res = await fetch(URL_API, {
@@ -516,11 +628,19 @@ const simpanUpdateData = async (e) => {
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload)
     });
+    if (isLegacy) {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      sessionStorage.removeItem('sensus_public_payload_cache');
+      tampilkanStatusSimpan('success', 'Data KK berhasil dikirim ke API.');
+      muatDataPenugasan();
+      return;
+    }
     const data = await res.json();
     if (!data.ok) {
       tampilkanStatusSimpan('error', data.error || 'Gagal menyimpan perubahan.');
       return;
     }
+    sessionStorage.removeItem('sensus_public_payload_cache');
     tampilkanStatusSimpan('success', data.message || 'Data berhasil diperbarui.');
     muatDataPenugasan();
   } catch (err) {
