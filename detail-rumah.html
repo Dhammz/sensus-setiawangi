@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detail Rumah &amp; Kartu Keluarga — Desa Setiawangi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-800">
+
+  <!-- Header Pemerintahan Desa -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-green-800 text-white flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+          </svg>
+        </div>
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-green-800">Pemerintah Desa Setiawangi</p>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">
+            Detail Rumah &amp; Kartu Keluarga
+          </h1>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between lg:justify-end gap-2.5">
+        <nav class="flex items-center bg-slate-100 p-1 rounded-lg text-xs sm:text-sm font-medium" aria-label="Navigasi Utama">
+          <a href="index.html" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">
+            Dashboard
+          </a>
+          <a href="cari.html" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">
+            Cari Penduduk
+          </a>
+          <a href="update.html" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">
+            Update Petugas
+          </a>
+        </nav>
+
+        <span id="statusCloud" class="text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-md">
+          Memuat detail...
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <a href="cari.html" class="inline-flex items-center gap-1.5 text-sm font-medium text-green-800 hover:underline">
+        <span>&larr;</span>
+        <span>Kembali ke Pencarian Penduduk</span>
+      </a>
+      <span id="badgeIdRumah" class="text-xs font-mono font-semibold bg-white border border-slate-200 text-slate-700 px-3 py-1 rounded-md">
+        ID Rumah: -
+      </span>
+    </div>
+
+    <!-- Error / Empty State -->
+    <div id="stateError" class="hidden bg-white border border-rose-200 rounded-lg p-6 text-center space-y-2">
+      <p class="text-sm font-semibold text-rose-700" id="pesanError">Data rumah tidak ditemukan.</p>
+      <p class="text-xs text-slate-500">Pilih rumah melalui halaman Dashboard atau Cari Penduduk.</p>
+    </div>
+
+    <!-- Konten Detail Rumah -->
+    <div id="kontenDetail" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Informasi Rumah, Foto & Peta -->
+      <section class="lg:col-span-5 space-y-6">
+        <div class="bg-white rounded-lg border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70">
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">Informasi Rumah</h2>
+          </div>
+          <div id="infoRumah" class="p-5 text-sm space-y-2 text-slate-700">
+            <p class="text-slate-400">Memuat informasi rumah...</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-lg border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-200">
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">Foto Rumah</h2>
+            <p class="text-xs text-slate-500">Ditampilkan apabila tersedia dan telah disetujui untuk publikasi</p>
+          </div>
+          <div class="p-4">
+            <img id="fotoRumah" alt="Foto Rumah" class="w-full h-56 object-cover rounded-md border border-slate-200 bg-slate-100">
+          </div>
+        </div>
+
+        <div class="bg-white rounded-lg border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">Lokasi pada Peta</h2>
+            <span id="statusKoordinat" class="text-xs font-medium px-2.5 py-0.5 rounded bg-slate-100 text-slate-700">-</span>
+          </div>
+          <div id="map" class="w-full !h-72 bg-slate-200"></div>
+        </div>
+      </section>
+
+      <!-- Daftar KK & Anggota Keluarga -->
+      <section class="lg:col-span-7 space-y-4">
+        <div class="bg-white rounded-lg border border-slate-200 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">Kartu Keluarga &amp; Penghuni Rumah</h2>
+            <p class="text-xs text-slate-500">Satu rumah dapat menaungi lebih dari satu Kartu Keluarga (KK).</p>
+          </div>
+          <div class="flex items-center gap-4 text-xs">
+            <div class="bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 text-center">
+              <span class="block text-slate-500">Jumlah KK</span>
+              <strong id="jmlKKRumah" class="text-base font-bold text-slate-900 tabular-nums">0</strong>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 text-center">
+              <span class="block text-slate-500">Total Penghuni</span>
+              <strong id="jmlJiwaRumah" class="text-base font-bold text-green-800 tabular-nums">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <div id="daftarKKRumah" class="space-y-4">
+          <div class="bg-white rounded-lg border border-slate-200 p-6 text-center text-sm text-slate-400">
+            Memuat daftar Kartu Keluarga...
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 py-4 mt-6">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span>Sistem Informasi Sensus Penduduk — Pemerintah Desa Setiawangi</span>
+      <span>NIK dan Nomor KK lengkap disensor untuk menjaga privasi penduduk</span>
+    </div>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="detail-rumah.js"></script>
+  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyCyhyWM1jwZiFdvnnc_QkfUlRidrIaddyk&callback=initMap" async defer></script>
+</body>
+</html>

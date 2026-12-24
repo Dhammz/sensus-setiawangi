@@ -1,0 +1,68 @@
+/* Stylesheet Sistem Informasi Sensus Penduduk Desa Setiawangi */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+  --desa-primary: #166534;
+  --desa-primary-hover: #14532d;
+  --desa-surface: #ffffff;
+  --desa-bg: #f8fafc;
+  --desa-border: #e2e8f0;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--desa-bg);
+  color: #1e293b;
+}
+
+#map {
+  height: 520px;
+  width: 100%;
+}
+
+#mapPopup {
+  height: 280px;
+  width: 100%;
+}
+
+.barang-aktif {
+  background-color: #dcfce7 !important;
+}
+
+.legenda {
+  background: #ffffff;
+  padding: 10px 12px;
+  margin: 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+  font-size: 11px;
+  color: #1e293b;
+}
+
+.custom-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scroll::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+.custom-scroll::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+@media (max-width: 768px) {
+  #map {
+    height: 380px;
+  }
+  #mapPopup {
+    height: 220px;
+  }
+}

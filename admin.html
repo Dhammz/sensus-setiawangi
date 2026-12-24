@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel Admin Sensus — Desa Setiawangi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-800">
+
+  <!-- Header Pemerintahan Desa -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-green-800 text-white flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+          </svg>
+        </div>
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-green-800">Pemerintah Desa Setiawangi</p>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">
+            Panel Administrasi Sensus
+          </h1>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between lg:justify-end gap-2.5">
+        <nav class="flex items-center bg-slate-100 p-1 rounded-lg text-xs sm:text-sm font-medium" aria-label="Navigasi Utama">
+          <a href="index.html" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">
+            Dashboard
+          </a>
+          <a href="cari.html" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">
+            Cari Penduduk
+          </a>
+          <a href="update.html" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">
+            Update Petugas
+          </a>
+          <a href="admin.html" class="px-3 py-1.5 rounded-md bg-white text-green-800 font-semibold shadow-xs">
+            Admin
+          </a>
+        </nav>
+
+        <span id="statusCloud" class="text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-md">
+          Menunggu login admin
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
+
+    <!-- Login Gate Admin -->
+    <section id="panelLoginAdmin" class="max-w-md mx-auto bg-white rounded-lg border border-slate-200 overflow-hidden mt-4">
+      <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70">
+        <h2 class="text-base font-bold text-slate-900">Masuk Panel Admin</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Hanya akun dengan Role ADMIN pada Data_Petugas yang diizinkan.</p>
+      </div>
+      <form id="formLoginAdmin" class="p-6 space-y-4">
+        <div>
+          <label for="adminIdSensus" class="block text-xs font-semibold text-slate-600 mb-1">ID Sensus Admin</label>
+          <input id="adminIdSensus" type="text" required autocomplete="username" placeholder="Contoh: ADM-001" class="w-full border border-slate-300 bg-white px-3.5 py-2 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-green-700">
+        </div>
+        <div>
+          <label for="adminPin" class="block text-xs font-semibold text-slate-600 mb-1">PIN Keamanan</label>
+          <input id="adminPin" type="password" required autocomplete="current-password" placeholder="Masukkan PIN" class="w-full border border-slate-300 bg-white px-3.5 py-2 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-green-700">
+        </div>
+        <div id="statusLoginAdmin" class="hidden text-xs font-medium px-3 py-2 rounded-md"></div>
+        <button id="btnLoginAdmin" type="submit" class="w-full bg-green-800 hover:bg-green-900 disabled:opacity-50 text-white py-2.5 rounded-md text-sm font-semibold transition cursor-pointer">
+          Masuk sebagai Admin
+        </button>
+      </form>
+    </section>
+
+    <!-- Workspace Admin -->
+    <div id="panelKerjaAdmin" class="hidden space-y-6">
+      <div class="bg-white rounded-lg border border-slate-200 px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p class="text-xs text-slate-500">Sesi Administrator Aktif</p>
+          <p id="infoAdminAktif" class="text-sm font-bold text-slate-900">-</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnRefreshAdmin" type="button" class="px-3.5 py-1.5 rounded-md bg-green-800 hover:bg-green-900 text-xs font-semibold text-white transition cursor-pointer">
+            Muat Ulang
+          </button>
+          <button id="btnLogoutAdmin" type="button" class="px-3.5 py-1.5 rounded-md border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+            Keluar
+          </button>
+        </div>
+      </div>
+
+      <div id="statusAksiAdmin" class="hidden text-sm font-medium px-4 py-2.5 rounded-md"></div>
+
+      <!-- Baris 1: Kelola Petugas & Penugasan -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Kelola Petugas -->
+        <section class="bg-white rounded-lg border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70">
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">Manajemen Petugas</h2>
+          </div>
+          <form id="formTambahPetugas" class="p-4 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input id="ptgId" type="text" required placeholder="ID Sensus (mis. PTG-002)" class="border border-slate-300 rounded-md px-3 py-1.5 text-xs">
+            <input id="ptgNama" type="text" required placeholder="Nama Petugas" class="border border-slate-300 rounded-md px-3 py-1.5 text-xs">
+            <input id="ptgPin" type="password" required placeholder="PIN Baru" class="border border-slate-300 rounded-md px-3 py-1.5 text-xs">
+            <div class="flex gap-2">
+              <select id="ptgRole" class="flex-1 border border-slate-300 rounded-md px-2.5 py-1.5 text-xs bg-white">
+                <option value="Petugas">Petugas</option>
+                <option value="ADMIN">ADMIN</option>
+              </select>
+              <button type="submit" class="bg-green-800 hover:bg-green-900 text-white text-xs font-semibold px-3.5 py-1.5 rounded-md cursor-pointer">
+                Tambah
+              </button>
+            </div>
+          </form>
+          <div class="p-4 max-h-64 overflow-y-auto custom-scroll">
+            <table class="w-full text-xs">
+              <thead class="bg-slate-100 text-slate-700">
+                <tr>
+                  <th class="p-2 text-left border-b border-slate-200">ID Sensus</th>
+                  <th class="p-2 text-left border-b border-slate-200">Nama</th>
+                  <th class="p-2 text-center border-b border-slate-200">Role</th>
+                  <th class="p-2 text-center border-b border-slate-200">Status</th>
+                  <th class="p-2 text-center border-b border-slate-200">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tabelPetugasAdmin" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Kelola Penugasan -->
+        <section class="bg-white rounded-lg border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70">
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">Penugasan Petugas</h2>
+          </div>
+          <form id="formTambahPenugasan" class="p-4 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input id="tgsIdSensus" type="text" required placeholder="ID Sensus Petugas" class="border border-slate-300 rounded-md px-3 py-1.5 text-xs">
+            <input id="tgsIdRumah" type="text" placeholder="ID Rumah (opsional)" class="border border-slate-300 rounded-md px-3 py-1.5 text-xs">
+            <input id="tgsIdKK" type="text" placeholder="ID KK (opsional)" class="border border-slate-300 rounded-md px-3 py-1.5 text-xs">
+            <div class="flex gap-2">
+              <input id="tgsWilayah" type="text" placeholder="Wilayah RT/RW" class="flex-1 border border-slate-300 rounded-md px-3 py-1.5 text-xs">
+              <button type="submit" class="bg-green-800 hover:bg-green-900 text-white text-xs font-semibold px-3.5 py-1.5 rounded-md cursor-pointer">
+                Tugaskan
+              </button>
+            </div>
+          </form>
+          <div class="p-4 max-h-64 overflow-y-auto custom-scroll">
+            <table class="w-full text-xs">
+              <thead class="bg-slate-100 text-slate-700">
+                <tr>
+                  <th class="p-2 text-left border-b border-slate-200">ID Sensus</th>
+                  <th class="p-2 text-left border-b border-slate-200">ID Rumah</th>
+                  <th class="p-2 text-left border-b border-slate-200">ID KK</th>
+                  <th class="p-2 text-left border-b border-slate-200">Wilayah</th>
+                </tr>
+              </thead>
+              <tbody id="tabelPenugasanAdmin" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- Baris 2: Validasi Foto & Status Publikasi Rumah -->
+      <section class="bg-white rounded-lg border border-slate-200 overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">Validasi Foto &amp; Status Publikasi Rumah</h2>
+            <p class="text-xs text-slate-500">Kelola persetujuan publikasi data dan foto rumah pada Data_Rumah.</p>
+          </div>
+          <input id="cariRumahAdmin" type="text" placeholder="Filter ID Rumah / Dusun / RT / RW..." class="border border-slate-300 bg-white rounded-md px-3 py-1.5 text-xs w-64">
+        </div>
+        <div class="p-4 max-h-80 overflow-y-auto custom-scroll">
+          <table class="w-full text-xs">
+            <thead class="bg-slate-100 text-slate-700 sticky top-0">
+              <tr>
+                <th class="p-2 text-left border-b border-slate-200">ID Rumah</th>
+                <th class="p-2 text-left border-b border-slate-200">Dusun &amp; RT/RW</th>
+                <th class="p-2 text-center border-b border-slate-200">Pemetaan</th>
+                <th class="p-2 text-center border-b border-slate-200">Foto Disetujui</th>
+                <th class="p-2 text-center border-b border-slate-200">Status Publikasi</th>
+              </tr>
+            </thead>
+            <tbody id="tabelRumahAdmin" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Baris 3: Seluruh Riwayat Perubahan -->
+      <section class="bg-white rounded-lg border border-slate-200 overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70">
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">Riwayat Perubahan Data (Riwayat_Update)</h2>
+        </div>
+        <div class="p-4 max-h-72 overflow-y-auto custom-scroll">
+          <table class="w-full text-xs">
+            <thead class="bg-slate-100 text-slate-700 sticky top-0">
+              <tr>
+                <th class="p-2 text-left border-b border-slate-200">Waktu</th>
+                <th class="p-2 text-left border-b border-slate-200">Petugas</th>
+                <th class="p-2 text-left border-b border-slate-200">ID Rumah / KK</th>
+                <th class="p-2 text-left border-b border-slate-200">Perubahan</th>
+                <th class="p-2 text-left border-b border-slate-200">Catatan</th>
+              </tr>
+            </thead>
+            <tbody id="tabelRiwayatAdmin" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 py-4 mt-6">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span>Sistem Informasi Sensus Penduduk — Pemerintah Desa Setiawangi</span>
+      <span>Panel Administrasi Khusus Pengelola Data Desa</span>
+    </div>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
