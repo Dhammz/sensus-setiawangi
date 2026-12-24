@@ -1,1 +1,2 @@
-﻿ID_Sensus,Nama_Petugas,Status_Aktif,PIN_Hash,Role,Token,Token_Expired
+ID_Sensus,Nama_Petugas,Status_Aktif,PIN_Hash,Role,Token,Token_Expired
+ADM-001,Admin Desa Setiawangi,AKTIF,8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92,ADMIN,,
