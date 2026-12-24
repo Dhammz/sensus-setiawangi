@@ -26,23 +26,6 @@ const buatTileLabel = () => L.tileLayer(
 );
 
 document.addEventListener('DOMContentLoaded', () => {
-  const inputEl = document.getElementById('searchData');
-  const btnEl = document.getElementById('btnSearchData');
-
-  if (btnEl) btnEl.addEventListener('click', cariDataUpdate);
-  if (inputEl) {
-    inputEl.addEventListener('input', () => {
-      clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(cariDataUpdate, 100);
-    });
-    inputEl.addEventListener('keyup', e => {
-      if (e.key === 'Enter') {
-        clearTimeout(debounceTimer);
-        cariDataUpdate();
-      }
-    });
-  }
-
   initMap();
   loadDataDariCloud();
 });
@@ -72,25 +55,8 @@ const terapkanPayload = (payload) => {
   model = APP_CONFIG.bangunModelRelasional(payload);
   allKK = model.kkList;
   dataSiap = true;
-  bangunSearchIndex();
   document.getElementById('statusCloud').innerText = `${allKK.length} KK · ${model.pendudukList.length} Jiwa`;
-
-  // Jika pengguna sudah mengetik kata kunci saat data masih dimuat, langsung jalankan pencarian
-  const currentKeyword = (document.getElementById('searchData')?.value || '').trim();
-  if (currentKeyword.length >= 2) {
-    cariDataUpdate();
-  } else {
-    tampilkanPromptCari();
-  }
-
   if (map) tampilkanSemuaMarker();
-};
-
-const tampilkanPromptCari = () => {
-  const hasilDiv = document.getElementById('hasilSearch');
-  if (hasilDiv) {
-    hasilDiv.innerHTML = `<p class="text-slate-400 text-center py-8 text-xs sm:text-sm">Ketik minimal 2 karakter (Nama, NIK, ID Penduduk, ID Rumah, atau Dusun) untuk menampilkan hasil pencarian.</p>`;
-  }
 };
 
 const loadDataDariCloud = () => {

@@ -48,46 +48,14 @@
   </header>
 
   <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-
-      <!-- Kolom Kiri: Pencarian -->
-      <section class="lg:col-span-5 bg-white rounded-lg border border-slate-200 overflow-hidden">
-        <div class="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70">
-          <h2 class="text-sm sm:text-base font-bold text-slate-900 mb-3">Cari Kepala Keluarga / Penduduk</h2>
-          <div class="flex gap-2">
-            <input
-              type="text"
-              id="searchData"
-              placeholder="Cari Nama, NIK, ID Penduduk, ID Rumah, Dusun..."
-              class="flex-1 border border-slate-300 bg-white px-3.5 py-2 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-green-700"
-            >
-            <button
-              id="btnSearchData"
-              type="button"
-              class="bg-green-800 hover:bg-green-900 text-white px-4 py-2 rounded-md text-sm font-semibold transition cursor-pointer"
-            >
-              Cari
-            </button>
-          </div>
-        </div>
-
-        <div class="p-4">
-          <div id="hasilSearch" class="max-h-[430px] overflow-y-auto border border-slate-200 rounded-md p-2 custom-scroll text-sm divide-y divide-slate-100">
-            <p class="text-slate-400 text-center py-8">Memuat daftar data warga...</p>
-          </div>
-        </div>
-      </section>
-
-      <!-- Kolom Kanan: Peta -->
-      <section class="lg:col-span-7 bg-white rounded-lg border border-slate-200 overflow-hidden">
-        <div class="px-5 py-3.5 border-b border-slate-200">
-          <h2 class="text-sm sm:text-base font-bold text-slate-900">Peta Sebaran Lokasi Rumah</h2>
-          <p class="text-xs text-slate-500">Pilih warga di sebelah kiri atau klik marker untuk melihat detail rumah dan anggota keluarga.</p>
-        </div>
-        <div id="map" class="w-full bg-slate-200"></div>
-      </section>
-
-    </div>
+    <!-- Peta Sebaran Lokasi Rumah -->
+    <section class="bg-white rounded-lg border border-slate-200 overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200">
+        <h2 class="text-sm sm:text-base font-bold text-slate-900">Peta Sebaran Lokasi Rumah</h2>
+        <p class="text-xs text-slate-500">Klik marker pada peta untuk melihat detail rumah dan anggota keluarga.</p>
+      </div>
+      <div id="map" class="w-full bg-slate-200"></div>
+    </section>
   </main>
 
   <footer class="bg-white border-t border-slate-200 py-4 mt-6">
