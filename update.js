@@ -52,6 +52,7 @@ window.initMap = function() {
     if (e.key === 'Enter') cariDataUpdate();
   });
   document.getElementById('btnGPS').onclick = ambilLokasiGPS;
+  document.getElementById('btnHapusKoordinat').onclick = hapusKoordinatSaatIni;
   document.getElementById('btnResetForm').onclick = resetFormUpdate;
   document.getElementById('inputFoto').addEventListener('change', handlePilihFoto);
   document.getElementById('inputLat').addEventListener('input', syncMarkerDariInput);
@@ -552,6 +553,97 @@ const ambilLokasiGPS = () => {
     },
     { enableHighAccuracy: true, timeout: 10000 }
   );
+};
+
+const hapusKoordinatSaatIni = async () => {
+  document.getElementById('inputLat').value = '';
+  document.getElementById('inputLng').value = '';
+  document.getElementById('infoJarak').innerText = 'Jarak ke Kantor Desa: Belum ada koordinat';
+  if (pickerMarker && map) {
+    map.removeLayer(pickerMarker);
+    pickerMarker = null;
+  }
+
+  const inputNoKK = document.getElementById('inputNoKK').value.trim();
+  if (!sessionPetugas || !inputNoKK) {
+    tampilkanStatusSimpan('info', 'Koordinat pada formulir dikosongkan.');
+    return;
+  }
+
+  const btn = document.getElementById('btnHapusKoordinat');
+  btn.disabled = true;
+  tampilkanStatusSimpan('info', 'Menghapus koordinat dari peta dan menyimpan...');
+
+  const isLegacy = sessionPetugas.mode === 'legacy-api';
+  const recordLokal = {
+    ID_KK: inputNoKK,
+    NO_KK: inputNoKK,
+    ID_Rumah: (selectedKK && selectedKK.ID_Rumah) || inputNoKK,
+    Nama_KK: document.getElementById('inputNamaKK').value.trim() || inputNoKK,
+    JALAN: document.getElementById('inputJalan').value.trim() || '-',
+    RT: document.getElementById('inputRT').value.trim() || '-',
+    RW: document.getElementById('inputRW').value.trim() || '-',
+    Lat: '',
+    Lng: '',
+    hapusKoordinat: true,
+    Petugas: document.getElementById('inputPetugas').value.trim(),
+    Waktu: new Date().toLocaleString('id-ID')
+  };
+  APP_CONFIG.simpanUpdateLokal(recordLokal);
+  APP_CONFIG.terapkanUpdateLokal(model);
+  allKK = model.kkList;
+  tampilkanDaftarKK(allKK);
+  tampilkanSemuaMarker();
+  localStorage.removeItem('sensus_public_payload_cache');
+
+  const payload = isLegacy
+    ? {
+        NO_KK: inputNoKK,
+        Nama_KK: recordLokal.Nama_KK,
+        JALAN: recordLokal.JALAN,
+        RT: recordLokal.RT,
+        RW: recordLokal.RW,
+        Lat: '',
+        Lng: '',
+        Petugas: recordLokal.Petugas,
+        Foto: fotoBase64,
+        Waktu: recordLokal.Waktu
+      }
+    : {
+        action: 'update_rumah_kk',
+        token: sessionPetugas.token,
+        ID_Rumah: recordLokal.ID_Rumah,
+        ID_KK: inputNoKK,
+        Nama_KK: recordLokal.Nama_KK,
+        JALAN: recordLokal.JALAN,
+        RT: recordLokal.RT,
+        RW: recordLokal.RW,
+        Lat: '',
+        Lng: '',
+        Catatan: 'Hapus koordinat lokasi',
+        Foto: fotoBase64
+      };
+
+  try {
+    const res = await fetch(URL_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    if (!isLegacy) {
+      const data = await res.json();
+      if (!data.ok) {
+        tampilkanStatusSimpan('error', data.error || 'Gagal menghapus koordinat di server.');
+        return;
+      }
+    }
+    tampilkanStatusSimpan('success', 'Koordinat berhasil dihapus dari peta.');
+  } catch (err) {
+    console.error(err);
+    tampilkanStatusSimpan('success', 'Koordinat dihapus secara lokal dari peta.');
+  } finally {
+    btn.disabled = false;
+  }
 };
 
 const handlePilihFoto = (e) => {

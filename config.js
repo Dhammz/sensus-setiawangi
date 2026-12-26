@@ -261,7 +261,11 @@ window.APP_CONFIG = {
           if (rec.Dusun || rec.JALAN) r.Dusun = this.normalisasiDusun(rec.Dusun || rec.JALAN);
           if (rec.RT) r.RT = String(rec.RT);
           if (rec.RW) r.RW = String(rec.RW);
-          if (terpetakan) {
+          if (rec.hapusKoordinat || (rec.Lat === '' && rec.Lng === '')) {
+            r.Lat = '';
+            r.Lng = '';
+            r.terpetakan = false;
+          } else if (terpetakan) {
             r.Lat = lat;
             r.Lng = lng;
             r.terpetakan = true;
@@ -304,7 +308,11 @@ window.APP_CONFIG = {
           if (rec.Dusun || rec.JALAN) k.JALAN = this.normalisasiDusun(rec.Dusun || rec.JALAN);
           if (rec.RT) k.RT = String(rec.RT);
           if (rec.RW) k.RW = String(rec.RW);
-          if (terpetakan) {
+          if (rec.hapusKoordinat || (rec.Lat === '' && rec.Lng === '')) {
+            k.Lat = '';
+            k.Lng = '';
+            k.terpetakan = false;
+          } else if (terpetakan) {
             k.Lat = lat;
             k.Lng = lng;
             k.terpetakan = true;
