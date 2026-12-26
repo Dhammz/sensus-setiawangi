@@ -189,5 +189,112 @@ window.APP_CONFIG = {
     });
 
     return { rumahById, kkById, kkList: Object.values(kkById), pendudukList };
+  },
+
+  /**
+   * Menyimpan dan menerapkan pembaruan lokal (mis. saat memakai legacy API)
+   * agar koordinat & data keluarga yang baru diupdate langsung muncul di peta semua halaman.
+   */
+  simpanUpdateLokal(record) {
+    try {
+      const key = 'sensus_local_updates';
+      const list = JSON.parse(localStorage.getItem(key) || '{}');
+      const id = String(record.ID_KK || record.NO_KK || '').trim();
+      if (!id) return;
+      list[id] = record;
+      localStorage.setItem(key, JSON.stringify(list));
+    } catch (e) {
+      console.error(e);
+    }
+  },
+
+  terapkanUpdateLokal(model) {
+    try {
+      const list = JSON.parse(localStorage.getItem('sensus_local_updates') || '{}');
+      Object.values(list).forEach(rec => {
+        const idKK = String(rec.ID_KK || rec.NO_KK || '').trim();
+        if (!idKK) return;
+        const lat = parseFloat(rec.Lat);
+        const lng = parseFloat(rec.Lng);
+        const terpetakan = !isNaN(lat) && !isNaN(lng);
+        const idRumah = String(rec.ID_Rumah || (model.kkById[idKK] && model.kkById[idKK].ID_Rumah) || idKK);
+
+        if (!model.rumahById[idRumah]) {
+          model.rumahById[idRumah] = {
+            ID_Rumah: idRumah,
+            Alamat: rec.JALAN || '-',
+            Dusun: this.normalisasiDusun(rec.Dusun || rec.JALAN),
+            RT: String(rec.RT || '-'),
+            RW: String(rec.RW || '-'),
+            Lat: terpetakan ? lat : '',
+            Lng: terpetakan ? lng : '',
+            terpetakan,
+            Foto: rec.Foto || '',
+            Foto_Disetujui: Boolean(rec.Foto),
+            kkIds: [idKK]
+          };
+        } else {
+          const r = model.rumahById[idRumah];
+          if (rec.JALAN) r.Alamat = rec.JALAN;
+          if (rec.Dusun || rec.JALAN) r.Dusun = this.normalisasiDusun(rec.Dusun || rec.JALAN);
+          if (rec.RT) r.RT = String(rec.RT);
+          if (rec.RW) r.RW = String(rec.RW);
+          if (terpetakan) {
+            r.Lat = lat;
+            r.Lng = lng;
+            r.terpetakan = true;
+          }
+          if (rec.Foto) {
+            r.Foto = rec.Foto;
+            r.Foto_Disetujui = true;
+          }
+        }
+
+        if (!model.kkById[idKK]) {
+          const kkBaru = {
+            ID: idKK,
+            ID_KK: idKK,
+            ID_Rumah: idRumah,
+            Nama: rec.Nama_KK || idKK,
+            'NO KK': idKK,
+            NIK: '',
+            RT: String(rec.RT || '-'),
+            RW: String(rec.RW || '-'),
+            JALAN: this.normalisasiDusun(rec.Dusun || rec.JALAN),
+            Alamat: rec.JALAN || '-',
+            Lat: terpetakan ? lat : '',
+            Lng: terpetakan ? lng : '',
+            terpetakan,
+            Foto: rec.Foto || '',
+            Petugas: rec.Petugas || '-',
+            Waktu: rec.Waktu || '-',
+            anggota: [],
+            L: 0,
+            P: 0,
+            Jumlah: 0
+          };
+          model.kkById[idKK] = kkBaru;
+          model.kkList.unshift(kkBaru);
+        } else {
+          const k = model.kkById[idKK];
+          if (rec.Nama_KK) k.Nama = rec.Nama_KK;
+          if (rec.JALAN) k.Alamat = rec.JALAN;
+          if (rec.Dusun || rec.JALAN) k.JALAN = this.normalisasiDusun(rec.Dusun || rec.JALAN);
+          if (rec.RT) k.RT = String(rec.RT);
+          if (rec.RW) k.RW = String(rec.RW);
+          if (terpetakan) {
+            k.Lat = lat;
+            k.Lng = lng;
+            k.terpetakan = true;
+          }
+          if (rec.Foto) k.Foto = rec.Foto;
+          if (rec.Petugas) k.Petugas = rec.Petugas;
+          if (rec.Waktu) k.Waktu = rec.Waktu;
+        }
+      });
+    } catch (e) {
+      console.error(e);
+    }
+    return model;
   }
 };

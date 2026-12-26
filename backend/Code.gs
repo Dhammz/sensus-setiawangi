@@ -393,7 +393,7 @@ function loginPetugas_(idSensus, pin) {
   }
 
   const rows = getSheetRows_(SHEETS.PETUGAS);
-  const petugas = rows.find(p => String(p.ID_Sensus).trim() === idKey);
+  const petugas = rows.find(p => String(p.ID_Sensus).trim().toLowerCase() === idKey.toLowerCase());
   if (!petugas) {
     cache.put(failKey, String(failCount + 1), 900);
     return { ok: false, error: 'ID Sensus tidak terdaftar.' };
@@ -401,7 +401,7 @@ function loginPetugas_(idSensus, pin) {
   if (String(petugas.Status_Aktif || '').toUpperCase() !== 'AKTIF') {
     return { ok: false, error: 'Akun petugas tidak aktif.' };
   }
-  if (String(petugas.PIN_Hash || '') !== hashPin_(pin)) {
+  if (String(petugas.PIN_Hash || '').trim() !== hashPin_(pin)) {
     cache.put(failKey, String(failCount + 1), 900);
     return { ok: false, error: 'PIN salah. Sisa percobaan: ' + Math.max(0, 4 - failCount) };
   }

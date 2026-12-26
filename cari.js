@@ -52,7 +52,7 @@ const bangunSearchIndex = () => {
 };
 
 const terapkanPayload = (payload) => {
-  model = APP_CONFIG.bangunModelRelasional(payload);
+  model = APP_CONFIG.terapkanUpdateLokal(APP_CONFIG.bangunModelRelasional(payload));
   allKK = model.kkList;
   dataSiap = true;
   document.getElementById('statusCloud').innerText = `${allKK.length} KK · ${model.pendudukList.length} Jiwa`;

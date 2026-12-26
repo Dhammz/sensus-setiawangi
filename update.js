@@ -156,11 +156,21 @@ const saveLocalRegistry = (reg) => {
   }
 };
 
+const findLocalAkun = (reg, idSensus) => {
+  const target = String(idSensus || '').trim().toLowerCase();
+  if (!target) return null;
+  const key = Object.keys(reg).find(k => k.trim().toLowerCase() === target);
+  return key ? reg[key] : null;
+};
+
 const isLegacyApiError = (data, err) => {
   if (err) return true;
   if (!data || typeof data !== 'object') return true;
-  const msg = String(data.error || '');
-  return msg.includes("reading '0'") || msg.includes('Action POST tidak dikenali');
+  if (data.ok === true) return false;
+  const msg = String(data.error || '').toLowerCase();
+  const knownAuthErrors = ['pin salah', 'tidak aktif', 'tidak terdaftar', 'terlalu banyak percobaan', 'sudah terdaftar', 'wajib diisi'];
+  if (knownAuthErrors.some(k => msg.includes(k))) return false;
+  return true;
 };
 
 const handleRegisterPetugas = async (e) => {
@@ -188,6 +198,9 @@ const handleRegisterPetugas = async (e) => {
   }
 
   if (data && data.ok) {
+    const reg = getLocalRegistry();
+    reg[id_sensus] = { petugas: data.petugas, pin };
+    saveLocalRegistry(reg);
     sessionPetugas = { mode: 'modular', token: data.token, expired: data.expired, petugas: data.petugas };
     localStorage.setItem(SESSION_KEY, JSON.stringify(sessionPetugas));
     setStatusRegister('', '');
@@ -199,8 +212,8 @@ const handleRegisterPetugas = async (e) => {
 
   if (isLegacyApiError(data, fetchErr)) {
     const reg = getLocalRegistry();
-    if (reg[id_sensus]) {
-      setStatusRegister('error', `ID Sensus "${id_sensus}" sudah terdaftar. Silakan tab Masuk.`);
+    if (findLocalAkun(reg, id_sensus)) {
+      setStatusRegister('error', `ID Sensus "${id_sensus}" sudah terdaftar. Silakan gunakan tab Masuk.`);
       btn.disabled = false;
       return;
     }
@@ -259,8 +272,8 @@ const handleLoginPetugas = async (e) => {
 
   if (isLegacyApiError(data, fetchErr)) {
     const reg = getLocalRegistry();
-    const akun = reg[idSensus];
-    if (!akun || akun.pin !== pin) {
+    const akun = findLocalAkun(reg, idSensus);
+    if (!akun || String(akun.pin) !== String(pin)) {
       setStatusLogin('error', 'ID Sensus belum terdaftar atau PIN salah. Gunakan tab "Buat ID Sensus" jika baru pertama kali.');
       btn.disabled = false;
       return;
@@ -298,7 +311,7 @@ const muatDataPenugasan = async () => {
     try {
       const res = await fetch(URL_API);
       const raw = await res.json();
-      model = APP_CONFIG.bangunModelRelasional(raw);
+      model = APP_CONFIG.terapkanUpdateLokal(APP_CONFIG.bangunModelRelasional(raw));
       const wil = (sessionPetugas.petugas.Wilayah || '').toLowerCase().replace(/\s+/g, '');
       const rwMatch = wil.match(/rw0*(\d+)/);
       const rtMatch = wil.match(/rt0*(\d+)/);
@@ -417,13 +430,25 @@ const tampilkanSemuaMarker = () => {
   allKK.forEach(kk => {
     if (kk.terpetakan) {
       const marker = L.circleMarker([kk.Lat, kk.Lng], {
-        radius: 6,
+        radius: 7,
         fillColor: '#166534',
         color: '#ffffff',
         weight: 1.5,
-        fillOpacity: 0.9
-      }).bindTooltip(kk.Nama);
-      marker.on('click', () => pilihKK(kk.ID));
+        fillOpacity: 0.92
+      });
+      const popupHtml = `
+        <div class="text-xs space-y-1 min-w-[180px]">
+          <p class="font-bold text-slate-900">${kk.Nama}</p>
+          <p class="text-slate-600">ID Rumah: <span class="font-mono">${kk.ID_Rumah || kk.ID}</span></p>
+          <p class="text-slate-600">${kk.JALAN || '-'} · RT ${kk.RT}/RW ${kk.RW}</p>
+          <p class="text-slate-600">Anggota: ${kk.Jumlah || (kk.anggota ? kk.anggota.length : 0)} jiwa</p>
+        </div>
+      `;
+      marker.bindPopup(popupHtml);
+      marker.on('click', () => {
+        pilihKK(kk.ID);
+        marker.openPopup();
+      });
       markersLayer.addLayer(marker);
     }
   });
@@ -637,32 +662,28 @@ const simpanUpdateData = async (e) => {
     });
     const latNum = parseFloat(document.getElementById('inputLat').value.trim());
     const lngNum = parseFloat(document.getElementById('inputLng').value.trim());
+    const recordLokal = {
+      ID_KK: inputNoKK,
+      NO_KK: inputNoKK,
+      ID_Rumah: (selectedKK && selectedKK.ID_Rumah) || inputNoKK,
+      Nama_KK: document.getElementById('inputNamaKK').value.trim() || inputNoKK,
+      JALAN: document.getElementById('inputJalan').value.trim() || '-',
+      RT: document.getElementById('inputRT').value.trim() || '-',
+      RW: document.getElementById('inputRW').value.trim() || '-',
+      Lat: !isNaN(latNum) ? latNum : '',
+      Lng: !isNaN(lngNum) ? lngNum : '',
+      Petugas: document.getElementById('inputPetugas').value.trim(),
+      Foto: fotoBase64,
+      Waktu: new Date().toLocaleString('id-ID')
+    };
+    APP_CONFIG.simpanUpdateLokal(recordLokal);
+
     const updateMarkerLokal = () => {
+      APP_CONFIG.terapkanUpdateLokal(model);
+      allKK = model.kkList;
+      tampilkanDaftarKK(allKK);
+      tampilkanSemuaMarker();
       if (!isNaN(latNum) && !isNaN(lngNum)) {
-        const target = model.kkById[inputNoKK] || selectedKK;
-        if (target) {
-          target.Lat = latNum;
-          target.Lng = lngNum;
-          target.terpetakan = true;
-        } else {
-          const baru = {
-            ID: inputNoKK,
-            ID_KK: inputNoKK,
-            ID_Rumah: inputNoKK,
-            Nama: document.getElementById('inputNamaKK').value.trim() || inputNoKK,
-            RT: document.getElementById('inputRT').value.trim() || '-',
-            RW: document.getElementById('inputRW').value.trim() || '-',
-            JALAN: document.getElementById('inputJalan').value.trim() || '-',
-            Lat: latNum,
-            Lng: lngNum,
-            terpetakan: true,
-            Jumlah: 1,
-            anggota: []
-          };
-          model.kkById[inputNoKK] = baru;
-          allKK.unshift(baru);
-        }
-        tampilkanSemuaMarker();
         map.setView([latNum, lngNum], 19);
       }
     };

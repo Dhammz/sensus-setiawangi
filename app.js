@@ -137,7 +137,7 @@ const initMapPopup = (lat, lng) => {
 const loadDataDariCloud = () => {
   document.getElementById('statusCloud').innerText = `Memuat data...`;
   fetch(URL_API).then(res => res.json()).then(payload => {
-    modelRelasional = APP_CONFIG.bangunModelRelasional(payload);
+    modelRelasional = APP_CONFIG.terapkanUpdateLokal(APP_CONFIG.bangunModelRelasional(payload));
     allData = modelRelasional.pendudukList;
     allKK = modelRelasional.kkList;
     updateStatistik();

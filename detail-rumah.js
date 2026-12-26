@@ -44,7 +44,7 @@ const muatDetailRumah = () => {
   fetch(URL_API)
     .then(res => res.json())
     .then(payload => {
-      const model = APP_CONFIG.bangunModelRelasional(payload);
+      const model = APP_CONFIG.terapkanUpdateLokal(APP_CONFIG.bangunModelRelasional(payload));
       const rumah = model.rumahById[idRumah];
 
       if (!rumah) {
