@@ -586,8 +586,8 @@ const hapusKoordinatSaatIni = async () => {
     Lat: '',
     Lng: '',
     hapusKoordinat: true,
-    Petugas: document.getElementById('inputPetugas').value.trim(),
-    Waktu: new Date().toLocaleString('id-ID')
+    Petugas: '',
+    Waktu: ''
   };
   APP_CONFIG.simpanUpdateLokal(recordLokal);
   APP_CONFIG.terapkanUpdateLokal(model);

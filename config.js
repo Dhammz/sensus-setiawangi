@@ -312,14 +312,16 @@ window.APP_CONFIG = {
             k.Lat = '';
             k.Lng = '';
             k.terpetakan = false;
+            k.Petugas = '';
+            k.Waktu = '';
           } else if (terpetakan) {
             k.Lat = lat;
             k.Lng = lng;
             k.terpetakan = true;
+            if (rec.Petugas) k.Petugas = rec.Petugas;
+            if (rec.Waktu) k.Waktu = rec.Waktu;
           }
           if (rec.Foto) k.Foto = rec.Foto;
-          if (rec.Petugas) k.Petugas = rec.Petugas;
-          if (rec.Waktu) k.Waktu = rec.Waktu;
         }
       });
     } catch (e) {

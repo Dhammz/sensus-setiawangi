@@ -224,7 +224,9 @@ const buatTabelDusun = () => {
 const buatRingkasanUpdate = () => {
   const el = document.getElementById('ringkasanUpdate');
   if (!el) return;
-  const terupdate = allKK.filter(k => (k.Waktu && k.Waktu !== '-') || (k.Petugas && k.Petugas !== '-'));
+  const terupdate = allKK.filter(k =>
+    k.terpetakan && ((k.Waktu && k.Waktu !== '-') || (k.Petugas && k.Petugas !== '-'))
+  );
   const petugasUnik = [...new Set(terupdate.map(k => (k.Petugas || '').trim()).filter(Boolean))];
   const terbaru = terupdate.slice(-4).reverse();
 
