@@ -84,8 +84,8 @@ window.initMap = function() {
   }
 
   buatLegenda();
-  loadDataDariCloud();
-  document.getElementById('btnSyncDrive').onclick = loadDataDariCloud;
+  loadDataDariCloud(false);
+  document.getElementById('btnSyncDrive').onclick = () => loadDataDariCloud(true);
 };
 
 const buatLegenda = () => {
@@ -134,23 +134,40 @@ const initMapPopup = (lat, lng) => {
   setTimeout(() => mapPopup.invalidateSize(), 150);
 };
 
-const loadDataDariCloud = () => {
-  document.getElementById('statusCloud').innerText = `Memuat data...`;
+const terapkanPayloadDashboard = (payload) => {
+  modelRelasional = APP_CONFIG.terapkanUpdateLokal(APP_CONFIG.bangunModelRelasional(payload));
+  allData = modelRelasional.pendudukList;
+  allKK = modelRelasional.kkList;
+  updateStatistik();
+  buatTabelDusun();
+  buatRingkasanUpdate();
+  buatTabelRW();
+  buatTabelRT();
+  buatFilterRW();
+  isiOpsiFilterPeta();
+  tampilkanSemuaMarker();
+  document.getElementById('statusCloud').innerText = `${allKK.length} KK · ${allData.length} Jiwa`;
+};
+
+const loadDataDariCloud = (paksaRefresh = false) => {
+  const cached = !paksaRefresh ? APP_CONFIG.ambilCachePublik(10 * 60 * 1000) : null;
+  if (cached) {
+    terapkanPayloadDashboard(cached.payload);
+    if (!cached.expired) return;
+    document.getElementById('statusCloud').innerText = `${allKK.length} KK · Menyinkronkan...`;
+  } else {
+    document.getElementById('statusCloud').innerText = `Memuat data...`;
+  }
+
   fetch(URL_API).then(res => res.json()).then(payload => {
-    modelRelasional = APP_CONFIG.terapkanUpdateLokal(APP_CONFIG.bangunModelRelasional(payload));
-    allData = modelRelasional.pendudukList;
-    allKK = modelRelasional.kkList;
-    updateStatistik();
-    buatTabelDusun();
-    buatRingkasanUpdate();
-    buatTabelRW();
-    buatTabelRT();
-    buatFilterRW();
-    isiOpsiFilterPeta();
-    tampilkanSemuaMarker();
-    document.getElementById('statusCloud').innerText = `${allKK.length} KK · ${allData.length} Jiwa`;
+    APP_CONFIG.simpanCachePublik(payload);
+    terapkanPayloadDashboard(payload);
   }).catch(err => {
-    document.getElementById('statusCloud').innerText = `Gagal memuat data`;
+    if (!cached) {
+      document.getElementById('statusCloud').innerText = `Gagal memuat data`;
+    } else {
+      document.getElementById('statusCloud').innerText = `${allKK.length} KK · ${allData.length} Jiwa`;
+    }
     console.error(err);
   });
 };

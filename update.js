@@ -690,7 +690,7 @@ const simpanUpdateData = async (e) => {
 
     if (isLegacy) {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      sessionStorage.removeItem('sensus_public_payload_cache');
+      localStorage.removeItem('sensus_public_payload_cache');
       updateMarkerLokal();
       tampilkanStatusSimpan('success', 'Data KK dan koordinat berhasil disimpan & ditampilkan di peta.');
       await muatDataPenugasan();
@@ -702,7 +702,7 @@ const simpanUpdateData = async (e) => {
       tampilkanStatusSimpan('error', data.error || 'Gagal menyimpan perubahan.');
       return;
     }
-    sessionStorage.removeItem('sensus_public_payload_cache');
+    localStorage.removeItem('sensus_public_payload_cache');
     updateMarkerLokal();
     tampilkanStatusSimpan('success', data.message || 'Data berhasil diperbarui.');
     await muatDataPenugasan();

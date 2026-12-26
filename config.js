@@ -195,6 +195,28 @@ window.APP_CONFIG = {
    * Menyimpan dan menerapkan pembaruan lokal (mis. saat memakai legacy API)
    * agar koordinat & data keluarga yang baru diupdate langsung muncul di peta semua halaman.
    */
+  simpanCachePublik(payload) {
+    try {
+      const data = JSON.stringify({ ts: Date.now(), payload });
+      localStorage.setItem('sensus_public_payload_cache', data);
+    } catch (e) {
+      // Abaikan jika melebihi kuota penyimpanan
+    }
+  },
+
+  ambilCachePublik(maxAgeMs = 10 * 60 * 1000) {
+    try {
+      const raw = localStorage.getItem('sensus_public_payload_cache');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.payload) return null;
+      const expired = parsed.ts && (Date.now() - parsed.ts > maxAgeMs);
+      return { payload: parsed.payload, expired: Boolean(expired) };
+    } catch (e) {
+      return null;
+    }
+  },
+
   simpanUpdateLokal(record) {
     try {
       const key = 'sensus_local_updates';

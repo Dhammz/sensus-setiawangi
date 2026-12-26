@@ -60,29 +60,21 @@ const terapkanPayload = (payload) => {
 };
 
 const loadDataDariCloud = () => {
-  try {
-    const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
-    if (cached && cached.ts && (Date.now() - cached.ts < CACHE_TTL_MS) && cached.payload) {
-      terapkanPayload(cached.payload);
-      return;
-    }
-  } catch (e) {
-    // Abaikan error cache
+  const cached = APP_CONFIG.ambilCachePublik(10 * 60 * 1000);
+  if (cached) {
+    terapkanPayload(cached.payload);
+    if (!cached.expired) return;
   }
 
-  document.getElementById('statusCloud').innerText = 'Memuat data...';
+  if (!cached) document.getElementById('statusCloud').innerText = 'Memuat data...';
   fetch(URL_API)
     .then(res => res.json())
     .then(payload => {
-      try {
-        sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), payload }));
-      } catch (e) {
-        // Abaikan jika melebihi kuota sessionStorage
-      }
+      APP_CONFIG.simpanCachePublik(payload);
       terapkanPayload(payload);
     })
     .catch(err => {
-      document.getElementById('statusCloud').innerText = 'Gagal memuat data';
+      if (!cached) document.getElementById('statusCloud').innerText = 'Gagal memuat data';
       console.error(err);
     });
 };
